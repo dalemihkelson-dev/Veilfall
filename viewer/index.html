@@ -1,0 +1,640 @@
+<title>Veilfall War Room</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a cinematic broadcast of an AI war, watched full screen
+   IDEA a living world map seen from above, like a god game: the map is the whole screen and everything else floats on glass over it
+   PICTURE the continent at full size: textured terrain, glowing borders, cities that grow, armies that march, meteors, the Veil shattering
+   COLOUR deep sea ground, parchment ink, realm colours carry the drama, gold for capitals and headlines, violet for the Veil
+   TYPE Cinzel for headlines, year and names + Inter for panels
+   LAYOUT laptop: map fills the screen, glass HUD top, scoreboard + feed panel right, timeline bottom; phone: map, HUD, timeline, panel as a toggle sheet */
+:root{color-scheme:dark;--ink:#f1ecdf;--mute:#a9b3c6;--glass:rgba(10,16,28,.78);--line:rgba(255,255,255,.12);--gold:#f2c14e;--war:#ff5a5a;--ally:#5ee38b;--veil:#b49cff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#061321;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#cv.drag{cursor:grabbing}
+.glass{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px}
+#top{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));display:flex;gap:12px;align-items:flex-start;pointer-events:none}
+#title{padding:10px 16px;pointer-events:auto}
+#title h1{margin:0;font:900 clamp(22px,2.6vw,34px)/1 Cinzel,serif;letter-spacing:.02em}
+#title p{margin:4px 0 0;color:var(--mute);font-size:13px}
+#year{margin:0 auto;text-align:center;padding:8px 22px;pointer-events:auto}
+#yearnum{font:900 clamp(30px,4vw,54px)/1 Cinzel,serif;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+#veilpill{display:inline-block;margin-top:6px;padding:2px 12px;border-radius:999px;font-weight:700;font-size:12px;letter-spacing:.04em;background:rgba(180,156,255,.2);color:#d9ccff}
+#veilpill.open{background:rgba(255,90,90,.2);color:#ffb4a8}
+#tools{display:flex;gap:8px;pointer-events:auto}
+button{font:600 14px Inter,sans-serif;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 14px;cursor:pointer;backdrop-filter:blur(10px)}
+button:hover{border-color:rgba(255,255,255,.35)}
+button.on{background:var(--gold);color:#1b1404;border-color:var(--gold)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#panel{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:calc(100px + env(safe-area-inset-top,0px));bottom:calc(96px + env(safe-area-inset-bottom,0px));width:min(400px,34vw);display:flex;flex-direction:column;overflow:hidden}
+#board{padding:6px 14px 4px;max-height:46%;overflow:auto;flex-shrink:0}
+.civ{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.civ:last-child{border-bottom:0}
+.civ .bar{grid-column:1;grid-row:1/4;border-radius:4px}
+.civ .head{grid-column:2;grid-row:1}
+.civ.dead{opacity:.4}
+.cname{font:800 17px/1.15 Cinzel,serif}
+.cmodel{color:var(--mute);font-size:13px}
+.motto{font:italic 13px/1.3 Inter,sans-serif;color:#e9dcb8;margin-top:2px}
+.hl h4{font:700 13px Cinzel,serif;letter-spacing:.08em;color:#cbb8ff;margin:14px 0 6px}
+.hl .q{padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.04);margin:6px 0;font-size:14px;line-height:1.45}
+.hl .q i{display:block;color:var(--mute);font-style:normal;font-size:12px;margin-top:3px}
+.war{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;background:rgba(255,90,90,.07);margin:5px 0;font-size:13px}
+#pausebar{position:absolute;left:50%;top:120px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:#3a2a10;border:1px solid #f2c14e;color:#f2c14e;font:600 14px Inter;z-index:5}
+.cscore{grid-column:3;grid-row:1;font:900 28px/1 Cinzel,serif;text-align:right;font-variant-numeric:tabular-nums}
+.stats{grid-column:2/4;grid-row:2;display:flex;flex-wrap:wrap;gap:0 12px;font-size:13px;color:var(--mute)}
+.stats b{color:var(--ink)}
+.rels{grid-column:2/4;grid-row:3;display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}
+.chip{font-size:12px;border-radius:999px;padding:0 8px;border:1px solid var(--line);white-space:nowrap}
+.chip.war{border-color:var(--war);color:var(--war)}
+.chip.alliance{border-color:var(--ally);color:var(--ally)}
+.tabs{display:flex;gap:6px;padding:8px 14px;border-top:1px solid var(--line)}
+.tabs button{min-height:36px;padding:0 12px;font-size:13px}
+#feed{flex:1;min-height:140px;overflow:auto;padding:0 14px 14px;display:flex;flex-direction:column;gap:8px}
+.ev{font-size:14px;padding:6px 10px;border-left:3px solid var(--line);background:rgba(255,255,255,.04);border-radius:0 8px 8px 0}
+.ev.big{border-left-color:var(--gold);font-weight:600}
+.ev.disaster,.ev.strike,.ev.doom{border-left-color:#ff8a3d}
+.ev.revolt,.ev.hero,.ev.war{border-left-color:var(--war)}
+.t{color:var(--mute);font-size:12px;margin-right:6px;font-weight:500}
+.msg{padding:8px 11px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:14px}
+.msg.private{border-style:dashed}
+.msg p{margin:3px 0 0}
+.chron{padding:11px 13px;border-radius:10px;background:linear-gradient(180deg,rgba(60,40,110,.55),rgba(30,20,60,.55));border:1px solid rgba(180,156,255,.35);font-style:italic;font-size:14px}
+.chron b{display:block;font:700 12px Cinzel,serif;font-style:normal;color:#d9ccff;margin-bottom:3px;letter-spacing:.04em}
+.mind{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05);border-left:4px solid;font-size:14px}
+.mind p{margin:4px 0 0}
+.mind pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,monospace;margin:6px 0 0;color:var(--mute)}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+#bottom{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;padding:10px 12px}
+#scrub{position:relative;flex:1;height:42px}
+#marks{position:absolute;inset:0;width:100%;height:100%}
+#slider{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+select{font:600 14px Inter;background:var(--glass);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 8px}
+#banner{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:min(1000px,92vw)}
+#banner .k{font:700 14px Inter;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);text-shadow:0 2px 12px #000}
+#banner .h{font:900 clamp(30px,5vw,68px)/1.05 Cinzel,serif;text-shadow:0 4px 30px #000,0 0 2px #000;margin-top:8px}
+#banner .s{font:500 clamp(15px,1.6vw,20px)/1.4 Inter;margin-top:10px;text-shadow:0 2px 10px #000;color:#fff}
+#banner.show{animation:bn 3.4s ease both}
+@keyframes bn{0%{opacity:0;transform:translate(-50%,-40%) scale(.96)}10%{opacity:1;transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-55%)}}
+#caption{position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(860px,calc(100vw - 480px));padding:14px 20px;font:italic 500 clamp(15px,1.4vw,19px)/1.5 Inter;text-align:center;transition:opacity .6s}
+#caption b{display:block;font:700 12px Cinzel;font-style:normal;color:#d9ccff;letter-spacing:.12em;margin-bottom:4px}
+#toasts{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:calc(110px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:6px;width:min(360px,40vw);pointer-events:none}
+.toast{padding:8px 12px;font-size:14px;animation:tt 5s ease both;border-left:4px solid var(--gold)}
+@keyframes tt{0%{opacity:0;transform:translateX(-12px)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+#demo{position:absolute;left:50%;transform:translateX(-50%);top:calc(110px + env(safe-area-inset-top,0px));background:var(--gold);color:#1b1404;padding:6px 14px;border-radius:10px;font-weight:600;font-size:13px;max-width:90vw;text-align:center}
+#tip{position:absolute;pointer-events:none;padding:8px 11px;font-size:13px;max-width:260px;z-index:5}
+#win{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,.25),rgba(0,0,0,.6))}
+#win>div{text-align:center;padding:26px 36px;max-width:min(760px,90vw)}
+#win .k{font:700 14px Inter;letter-spacing:.3em;color:var(--gold)}
+#win h2{font:900 clamp(34px,5vw,64px)/1.05 Cinzel,serif;margin:10px 0}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 22px Cinzel}
+@media(max-width:820px){
+  #panel{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px));height:55vh}
+  #title p{display:none}
+  #caption{width:calc(100vw - 24px);bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  #toasts{display:none}
+  #tools .wide{display:none}
+}
+</style>
+
+<div id="stage">
+  <canvas id="cv" aria-label="Animated map of the continent"></canvas>
+  <div id="loading">Loading the world…</div>
+  <div id="pausebar" hidden></div>
+  <div id="win" hidden><div class="glass"><div class="k">VICTORY</div><h2 id="wint"></h2><div id="winr"></div></div></div>
+  <div id="banner"></div>
+  <div id="caption" class="glass" hidden></div>
+  <div id="toasts"></div>
+  <div id="demo" hidden>Demo: scripted bots stand in for the named models</div>
+  <div id="top">
+    <div id="title" class="glass"><h1>Veilfall</h1><p id="sub"></p></div>
+    <div id="year" class="glass"><div id="yearnum">Year 0</div><span id="veilpill">The Veil stands</span></div>
+    <div id="tools">
+      <button id="dirbtn" class="on wide" title="Camera follows the action">Director cam</button>
+      <button id="fsbtn" class="wide">Full screen</button>
+      <button id="panelbtn">Panel</button>
+    </div>
+  </div>
+  <div id="panel" class="glass">
+    <div id="board"></div>
+    <div class="tabs" role="tablist">
+      <button data-tab="chronicle" class="on">Chronicle</button>
+      <button data-tab="diplomacy">Diplomacy</button>
+      <button data-tab="minds">Minds</button>
+      <button data-tab="highlights">Highlights</button>
+    </div>
+    <div id="feed"></div>
+  </div>
+  <div id="bottom" class="glass">
+    <button id="play" aria-label="Play">▶</button>
+    <select id="speed" aria-label="Speed"><option value="0.6">0.5×</option><option value="1.2" selected>1×</option><option value="2.5">2×</option><option value="5">4×</option></select>
+    <div id="scrub"><canvas id="marks"></canvas><input type="range" id="slider" min="0" max="0" step="0.01" value="0" aria-label="Timeline"></div>
+    <button id="loadbtn" class="wide">Load…</button><input type="file" id="file" accept=".json" hidden>
+  </div>
+  <div id="tip" class="glass" hidden></div>
+</div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TS = 44; // terrain texture pixels per tile
+let R = null, N = 31, terrainCv = null, waterTiles = [], veilTiles = [];
+let play = false, pos = 0, lastK = -1, tab = 'chronicle', director = true, follow = true;
+const cam = { x: 15.5, y: 15.5, z: 1, tx: 15.5, ty: 15.5, tz: 1, hold: 0 };
+let particles = [], bubbles = [], bannerQ = [], bannerBusy = 0, veilFall = null, captionTimer = 0;
+const RT = () => !!R?.meta?.cfg?.realtime;
+const ypt = () => R?.meta?.cfg?.yearsPerTick || 1;
+const when = (k) => (RT() ? `Y${k * ypt()}` : `T${k}`);
+const yearOf = (k) => (RT() ? `Year ${Math.round(k * ypt())}` : `Turn ${Math.round(k)}`);
+function seeded(seed) { let a = seed % 2147483647 || 1; return () => (a = (a * 16807) % 2147483647) / 2147483647; }
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)))); return `rgb(${c})`; }
+function sector(x, y) { const C = (N - 1) / 2, dx = x - C, dy = y - C; if (Math.hypot(dx, dy) <= 2.5) return -1; const d = Math.abs(dx) - Math.abs(dy); if (Math.abs(d) <= 1) return -1; if (d <= -2) return dy < 0 ? 0 : 2; return dx > 0 ? 1 : 3; }
+
+// ---------- terrain texture (drawn once) ----------
+const BASE = { '.': '#7fa24f', f: '#4f7a3c', h: '#9a8a5c', d: '#d1b77a', '^': '#8a8b90', '*': '#b39663', '~': '#1d4f78' };
+function buildTerrain() {
+  const T = R.meta.terrain, C = (N - 1) / 2;
+  terrainCv = document.createElement('canvas'); terrainCv.width = terrainCv.height = N * TS;
+  const g = terrainCv.getContext('2d'), rnd = seeded(R.seed + 7);
+  const deep = g.createRadialGradient(N * TS / 2, N * TS / 2, N * TS * .2, N * TS / 2, N * TS / 2, N * TS * .75);
+  deep.addColorStop(0, '#1d5684'); deep.addColorStop(1, '#0a2440');
+  g.fillStyle = deep; g.fillRect(0, 0, N * TS, N * TS);
+  waterTiles = []; veilTiles = [];
+  const at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N ? '~' : T[y * N + x]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const t = at(x, y), px = x * TS, py = y * TS;
+    if (t === '~') { waterTiles.push([x, y, rnd() * 6.28]); continue; }
+    if (sector(x, y) === -1) veilTiles.push([x, y]);
+    // beach rim where land meets water
+    g.fillStyle = '#d9c98f'; g.beginPath(); g.roundRect(px - 3, py - 3, TS + 6, TS + 6, 10); g.fill();
+  }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const t = at(x, y), px = x * TS, py = y * TS;
+    if (t === '~') continue;
+    g.fillStyle = BASE[t]; g.fillRect(px, py, TS, TS);
+    for (let k = 0; k < 14; k++) { g.fillStyle = rnd() < .5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.06)'; g.fillRect(px + rnd() * TS, py + rnd() * TS, 2 + rnd() * 5, 2 + rnd() * 4); }
+  }
+  // inland water lakes edges softened
+  for (const [x, y] of waterTiles) { if (Math.hypot(x - C, y - C) < 12) { g.fillStyle = '#2b6a99'; g.fillRect(x * TS, y * TS, TS, TS); } }
+  // features
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const t = at(x, y), px = x * TS, py = y * TS;
+    if (t === '.') for (let k = 0; k < 5; k++) { const gx = px + rnd() * TS, gy = py + rnd() * TS; g.strokeStyle = 'rgba(40,70,20,.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx - 2, gy - 5); g.moveTo(gx, gy); g.lineTo(gx + 2, gy - 5); g.stroke(); }
+    if (t === 'd') for (let k = 0; k < 3; k++) { g.strokeStyle = 'rgba(150,110,50,.45)'; g.lineWidth = 2; g.beginPath(); const yy = py + 8 + k * 12 + rnd() * 4; g.moveTo(px + 4, yy); g.quadraticCurveTo(px + TS / 2, yy - 6, px + TS - 4, yy); g.stroke(); }
+    if (t === 'f') for (let k = 0; k < 4; k++) {
+      const tx = px + 8 + (k % 2) * 20 + rnd() * 6, ty = py + 12 + Math.floor(k / 2) * 18 + rnd() * 4;
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(tx + 3, ty + 12, 9, 4, 0, 0, 7); g.fill();
+      g.fillStyle = '#5a3b1e'; g.fillRect(tx - 1.5, ty + 4, 3, 8);
+      g.fillStyle = '#2f5d2a'; g.beginPath(); g.moveTo(tx, ty - 12); g.lineTo(tx + 10, ty + 6); g.lineTo(tx - 10, ty + 6); g.fill();
+      g.fillStyle = '#3f7a35'; g.beginPath(); g.moveTo(tx, ty - 12); g.lineTo(tx + 3, ty + 6); g.lineTo(tx - 10, ty + 6); g.fill();
+    }
+    if (t === 'h') for (let k = 0; k < 2; k++) {
+      const hx = px + 12 + k * 18, hy = py + 28 + rnd() * 6, r = 11 + rnd() * 4;
+      g.fillStyle = '#7d6e45'; g.beginPath(); g.arc(hx, hy, r, Math.PI, 0); g.fill();
+      g.fillStyle = '#b3a26f'; g.beginPath(); g.arc(hx - 2, hy, r * .7, Math.PI, Math.PI * 1.6); g.lineTo(hx - 2, hy); g.fill();
+    }
+    if (t === '^') {
+      const mx = px + TS / 2, my = py + 6;
+      g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(mx + 4, py + TS - 5, 18, 5, 0, 0, 7); g.fill();
+      g.fillStyle = '#6b6d74'; g.beginPath(); g.moveTo(mx, my); g.lineTo(px + TS - 3, py + TS - 6); g.lineTo(px + 3, py + TS - 6); g.fill();
+      g.fillStyle = '#9fa1a8'; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + 2, py + TS - 6); g.lineTo(px + 3, py + TS - 6); g.fill();
+      g.fillStyle = '#f4f6fb'; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + 7, my + 11); g.lineTo(mx + 2, my + 9); g.lineTo(mx - 3, my + 13); g.lineTo(mx - 7, my + 11); g.fill();
+    }
+    if (t === '*') {
+      g.fillStyle = 'rgba(255,220,140,.18)'; g.fillRect(px, py, TS, TS);
+      for (let k = 0; k < 2; k++) { const cx = px + 10 + k * 22 + rnd() * 4, h = 10 + rnd() * 12; g.fillStyle = '#e9dcc0'; g.fillRect(cx, py + TS - 8 - h, 6, h); g.fillStyle = '#c7b48e'; g.fillRect(cx - 2, py + TS - 10 - h, 10, 3); g.fillRect(cx - 2, py + TS - 9, 10, 3); }
+    }
+  }
+}
+
+// ---------- canvas & camera ----------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; drawMarks(); }
+new ResizeObserver(resize).observe(cv);
+function fitScale() {
+  const panelW = window.innerWidth > 820 && !$('panel').hidden ? Math.min(400, window.innerWidth * .34) + 32 : 0;
+  const availW = W - panelW - 32, availH = H - 200;
+  return Math.max(4, Math.min(availW, availH) / (N - 2));
+}
+function viewCenterX() { const panelW = window.innerWidth > 820 && !$('panel').hidden ? Math.min(400, window.innerWidth * .34) + 32 : 0; return (W - panelW) / 2; }
+function toScreen(x, y) { const s = fitScale() * cam.z; return [viewCenterX() + (x - cam.x) * s, H / 2 + 10 + (y - cam.y) * s, s]; }
+function toWorld(px, py) { const s = fitScale() * cam.z; return [(px - viewCenterX()) / s + cam.x, (py - H / 2 - 10) / s + cam.y]; }
+
+// ---------- per-turn derived data ----------
+const cache = new Map();
+function frameData(k) {
+  if (cache.has(k)) return cache.get(k);
+  const T = R.turns[k];
+  const segs = R.meta.civs.map(() => []);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const o = T.owner[y * N + x]; if (o === '.') continue;
+    const e = (xx, yy) => xx < 0 || yy < 0 || xx >= N || yy >= N || T.owner[yy * N + xx] !== o;
+    const S = segs[+o];
+    if (e(x, y - 1)) S.push([x, y, x + 1, y]); if (e(x, y + 1)) S.push([x, y + 1, x + 1, y + 1]);
+    if (e(x - 1, y)) S.push([x, y, x, y + 1]); if (e(x + 1, y)) S.push([x + 1, y, x + 1, y + 1]);
+  }
+  // match units to the next frame so armies glide
+  const next = R.turns[k + 1];
+  const moves = [];
+  if (next) {
+    const used = new Set();
+    for (const u of next.units) {
+      let best = -1, bd = 9;
+      T.units.forEach((v, j) => { if (used.has(j) || v[0] !== u[0] || v[1] !== u[1]) return; const d = Math.max(Math.abs(v[2] - u[2]), Math.abs(v[3] - u[3])); if (d < bd && d <= 3) { bd = d; best = j; } });
+      if (best >= 0) { used.add(best); moves.push({ u, from: [T.units[best][2], T.units[best][3]] }); } else moves.push({ u, from: null });
+    }
+  }
+  const d = { segs, moves };
+  cache.set(k, d);
+  if (cache.size > 40) cache.delete(cache.keys().next().value);
+  return d;
+}
+
+// ---------- drawing ----------
+function draw(now) {
+  const t = now / 1000;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#061321'; ctx.fillRect(0, 0, W, H);
+  if (!R) return;
+  const k = Math.min(R.turns.length - 1, Math.floor(pos)), f = pos - k;
+  const T = R.turns[k], civs = R.meta.civs;
+  const [ox, oy, s] = toScreen(0, 0);
+  // terrain
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(terrainCv, ox, oy, N * s, N * s);
+  // water shimmer
+  ctx.strokeStyle = 'rgba(190,225,255,.22)'; ctx.lineWidth = Math.max(1, s * .05);
+  for (const [x, y, ph] of waterTiles) { const a = Math.sin(t * 1.3 + ph); if (a < .55) continue; const [sx, sy] = toScreen(x + .2 + (a - .55) * .6, y + .5 + Math.sin(ph) * .2); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + s * .3, sy); ctx.stroke(); }
+  // territory
+  const fd = frameData(k);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = T.owner[y * N + x]; if (o === '.') continue; ctx.fillStyle = hexA(civs[+o].color, .3); ctx.fillRect(ox + x * s, oy + y * s, s + .6, s + .6); }
+  ctx.lineCap = 'round';
+  fd.segs.forEach((S, i) => {
+    ctx.strokeStyle = hexA(civs[i].color, .35); ctx.lineWidth = Math.max(3, s * .28); ctx.beginPath();
+    for (const [a, b, c, d] of S) { ctx.moveTo(ox + a * s, oy + b * s); ctx.lineTo(ox + c * s, oy + d * s); } ctx.stroke();
+    ctx.strokeStyle = shade(civs[i].color, .15); ctx.lineWidth = Math.max(1.5, s * .09); ctx.stroke();
+  });
+  // the Veil
+  const veilA = !T.veilOpen ? 1 : veilFall ? Math.max(0, 1 - (now - veilFall) / 1600) : 0;
+  if (veilA > 0) {
+    for (const [x, y] of veilTiles) {
+      const w = .5 + .5 * Math.sin(t * 2 + x * .7 + y * .5);
+      ctx.fillStyle = `rgba(150,110,255,${(.38 + .2 * w) * veilA})`; ctx.fillRect(ox + x * s, oy + y * s, s + .6, s + .6);
+      ctx.fillStyle = `rgba(235,225,255,${.25 * w * veilA})`; ctx.fillRect(ox + x * s + s * .45, oy + y * s, s * .1, s);
+    }
+  }
+  // cities
+  for (const c of T.cities) drawCity(c, civs[c.o].color, s, t);
+  // units (gliding between frames)
+  const stacks = new Map();
+  const ease = f < .5 ? 2 * f * f : 1 - (-2 * f + 2) ** 2 / 2;
+  const list = play && fd.moves.length ? fd.moves.map(({ u, from }) => ({ u, x: from ? from[0] + (u[2] - from[0]) * ease : u[2], y: from ? from[1] + (u[3] - from[1]) * ease : u[3], fade: from ? 1 : f })) : T.units.map((u) => ({ u, x: u[2], y: u[3], fade: 1 }));
+  for (const it of list) { const key = `${Math.round(it.x * 4)},${Math.round(it.y * 4)},${it.u[0]}`; if (!stacks.has(key)) stacks.set(key, []); stacks.get(key).push(it); }
+  const cityTile = new Set(T.cities.map((c) => c.x + ',' + c.y));
+  for (const st of stacks.values()) drawStack(st, civs, s, t, cityTile);
+  // particles
+  particles = particles.filter((p) => now - p.born < p.life);
+  for (const p of particles) drawParticle(p, now, s);
+  // speech bubbles
+  bubbles = bubbles.filter((b) => now - b.born < b.life);
+  for (const b of bubbles) drawBubble(b, now, s);
+  // camera easing
+  cam.x += (cam.tx - cam.x) * .06; cam.y += (cam.ty - cam.y) * .06; cam.z += (cam.tz - cam.z) * .06;
+  if (director && cam.hold && now > cam.hold) { cam.hold = 0; cam.tx = cam.ty = (N - 1) / 2 + .5; cam.tz = 1; }
+}
+
+function drawCity(c, col, s, t) {
+  const [cx, cy] = toScreen(c.x + .5, c.y + .5);
+  const r = s * .62;
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(cx + s * .08, cy + s * .2, r, r * .55, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = shade(col, -.35); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r * .86, 0, 7); ctx.fill();
+  if (c.w) { ctx.strokeStyle = '#d8d2c4'; ctx.lineWidth = Math.max(2, s * .1); ctx.setLineDash([s * .12, s * .06]); ctx.beginPath(); ctx.arc(cx, cy, r * 1.05, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  const houses = Math.min(7, 1 + Math.floor(c.p / 2)), rnd = seeded(c.x * 97 + c.y * 13 + 5);
+  for (let i = 0; i < houses; i++) {
+    const a = i === 0 ? 0 : (i / (houses - 1 || 1)) * 6.28 + rnd(), d = i === 0 ? 0 : r * .45;
+    const hx = cx + Math.cos(a) * d, hy = cy + Math.sin(a) * d * .8, hw = s * (i === 0 ? .26 : .19);
+    ctx.fillStyle = '#efe6d2'; ctx.fillRect(hx - hw / 2, hy - hw * .3, hw, hw * .7);
+    ctx.fillStyle = '#9b3d2e'; ctx.beginPath(); ctx.moveTo(hx - hw * .65, hy - hw * .25); ctx.lineTo(hx, hy - hw * .85); ctx.lineTo(hx + hw * .65, hy - hw * .25); ctx.fill();
+  }
+  if (c.cap) {
+    const fx = cx + r * .55, fy = cy - r * .55, wave = Math.sin(t * 4 + c.x) * s * .05;
+    ctx.strokeStyle = '#3a2a14'; ctx.lineWidth = Math.max(1.5, s * .05); ctx.beginPath(); ctx.moveTo(fx, fy + s * .35); ctx.lineTo(fx, fy - s * .55); ctx.stroke();
+    ctx.fillStyle = R.meta.civs[c.oo].color; ctx.beginPath(); ctx.moveTo(fx, fy - s * .55); ctx.quadraticCurveTo(fx + s * .25, fy - s * .5 + wave, fx + s * .45, fy - s * .42); ctx.lineTo(fx, fy - s * .25); ctx.fill();
+    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = Math.max(2, s * .07); ctx.beginPath(); ctx.arc(cx, cy, r * .98, 0, 7); ctx.stroke();
+  }
+  if (c.hp < 20) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(cx - r, cy + r + 2, r * 2, Math.max(3, s * .08)); ctx.fillStyle = '#ff5a5a'; ctx.fillRect(cx - r, cy + r + 2, r * 2 * c.hp / 20, Math.max(3, s * .08)); }
+  if (s > 13) {
+    const fs = Math.max(11, Math.min(17, s * .36));
+    ctx.font = `700 ${fs}px Inter`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const label = `${c.n}  ${c.p}`, w = ctx.measureText(label).width + 12, ly = cy + r + fs * .95;
+    ctx.fillStyle = 'rgba(8,12,20,.78)'; ctx.beginPath(); ctx.roundRect(cx - w / 2, ly - fs * .7, w, fs * 1.4, fs * .5); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(label, cx, ly + 1); ctx.textBaseline = 'alphabetic';
+  }
+}
+
+const GLYPH = { warrior: 'W', archer: 'A', horseman: 'H', swordsman: 'S', catapult: 'C', knight: 'K' };
+function drawStack(st, civs, s, t, cityTile) {
+  const it = st[0], col = civs[it.u[0]].color;
+  const inCity = cityTile.has(Math.round(it.x) + ',' + Math.round(it.y)) && Math.abs(it.x - Math.round(it.x)) < .05;
+  let [sx, sy] = toScreen(it.x + .5, it.y + .5);
+  if (inCity) { sx -= s * .5; sy += s * .1; }
+  ctx.globalAlpha = Math.max(.15, it.fade);
+  const hero = st.find((x) => x.u[1] === 'hero');
+  const fighters = st.filter((x) => x.u[1] !== 'hero' && x.u[1] !== 'settler' && x.u[1] !== 'rocket');
+  const settler = st.find((x) => x.u[1] === 'settler'), rocket = st.find((x) => x.u[1] === 'rocket');
+  const r = s * .3, bob = Math.sin(t * 3 + it.x * 3) * s * .03;
+  if (fighters.length) {
+    const n = Math.min(3, fighters.length);
+    for (let i = n - 1; i >= 0; i--) {
+      const bx = sx + (i - (n - 1) / 2) * r * .7, by = sy + bob - i * r * .15;
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(bx + 2, by + r * 1.05, r * .8, r * .3, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = shade(col, -.3); ctx.beginPath(); ctx.moveTo(bx - r * .8, by - r * .8); ctx.lineTo(bx + r * .8, by - r * .8); ctx.lineTo(bx + r * .8, by + r * .1); ctx.quadraticCurveTo(bx, by + r * 1.1, bx - r * .8, by + r * .1); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(bx - r * .65, by - r * .65); ctx.lineTo(bx + r * .65, by - r * .65); ctx.lineTo(bx + r * .65, by + r * .05); ctx.quadraticCurveTo(bx, by + r * .9, bx - r * .65, by + r * .05); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, s * .035); ctx.stroke();
+    }
+    if (s > 16) { ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(r * .9)}px Inter`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(GLYPH[fighters[0].u[1]] || '?', sx, sy + bob - r * .15); ctx.textBaseline = 'alphabetic'; }
+    if (fighters.length > 1) { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(sx + r * 1.05, sy - r * .8, r * .48, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(r * .62)}px Inter`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(fighters.length, sx + r * 1.05, sy - r * .78); ctx.textBaseline = 'alphabetic'; }
+  }
+  if (settler) { const bx = sx + (fighters.length ? -r * 1.3 : 0), by = sy + r * .2; ctx.fillStyle = '#8a5a2b'; ctx.fillRect(bx - r * .7, by - r * .4, r * 1.4, r * .6); ctx.fillStyle = '#efe6d2'; ctx.beginPath(); ctx.arc(bx, by - r * .4, r * .6, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(bx - r * .4, by + r * .25, r * .2, 0, 7); ctx.arc(bx + r * .4, by + r * .25, r * .2, 0, 7); ctx.fill(); }
+  if (rocket) { const bx = sx + r, by = sy; ctx.fillStyle = '#ddd'; ctx.fillRect(bx - r * .15, by - r, r * .3, r * 1.4); ctx.fillStyle = '#ff5a5a'; ctx.beginPath(); ctx.moveTo(bx - r * .15, by - r); ctx.lineTo(bx, by - r * 1.4); ctx.lineTo(bx + r * .15, by - r); ctx.fill(); }
+  if (hero) { const hx = sx + (fighters.length ? r * .2 : 0), hy = sy - (fighters.length ? r * 1.25 : 0) + bob; star(hx, hy, r * .85, '#f2c14e', '#7a5200'); star(hx, hy, r * .4, col, null); const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r * 1.6); g.addColorStop(0, 'rgba(242,193,78,.35)'); g.addColorStop(1, 'rgba(242,193,78,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, r * 1.6, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+function star(x, y, r, fill, stroke) { ctx.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke(); } }
+
+function spawn(e, now) {
+  const kind = e.type, x = e.x + .5, y = e.y + .5;
+  if (kind === 'battle' || kind === 'siege') for (let i = 0; i < 14; i++) particles.push({ kind: 'spark', x, y, vx: (Math.random() - .5) * 2.4, vy: (Math.random() - .8) * 2.4, born: now, life: 700 + Math.random() * 400 });
+  if (kind === 'battle' || kind === 'siege') particles.push({ kind: 'clash', x, y, born: now, life: 900 });
+  if (kind === 'capture' || kind === 'revolt') { particles.push({ kind: 'ring', x, y, col: '#f2c14e', born: now, life: 1400, max: 2.6 }); particles.push({ kind: 'fire', x, y, born: now, life: 2600 }); }
+  if (kind === 'strike') { particles.push({ kind: 'meteor', x, y, born: now, life: 1600 }); }
+  if (kind === 'doom') { particles.push({ kind: 'flash', x, y, born: now, life: 2200 }); particles.push({ kind: 'ring', x, y, col: '#ffffff', born: now, life: 2200, max: 9 }); }
+  if (kind === 'disaster') particles.push({ kind: 'miasma', x, y, born: now, life: 3500 });
+  if (kind === 'hero') particles.push({ kind: 'ring', x, y, col: '#ff5a5a', born: now, life: 1600, max: 2 });
+}
+function drawParticle(p, now, s) {
+  const a = (now - p.born) / p.life, [sx, sy] = toScreen(p.x, p.y);
+  if (p.kind === 'spark') { const px = sx + p.vx * a * s, py = sy + p.vy * a * s + a * a * s * .8; ctx.fillStyle = `rgba(255,${200 - a * 150},80,${1 - a})`; ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, s * .07), 0, 7); ctx.fill(); }
+  if (p.kind === 'clash') { ctx.save(); ctx.translate(sx, sy - s * .5); ctx.globalAlpha = 1 - a; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, s * .08); const l = s * .45 * (0.6 + a); ctx.beginPath(); ctx.moveTo(-l, -l); ctx.lineTo(l, l); ctx.moveTo(l, -l); ctx.lineTo(-l, l); ctx.stroke(); ctx.restore(); }
+  if (p.kind === 'ring') { ctx.strokeStyle = p.col; ctx.globalAlpha = 1 - a; ctx.lineWidth = Math.max(2, s * .12) * (1 - a) + 1; ctx.beginPath(); ctx.arc(sx, sy, s * p.max * a, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+  if (p.kind === 'fire') { for (let i = 0; i < 5; i++) { const fx = sx + Math.sin(i * 2.1 + now / 150) * s * .3, fy = sy - s * .2 - ((now / 6 + i * 40) % 40) / 40 * s * .8; ctx.fillStyle = `rgba(255,${120 + i * 20},40,${(1 - a) * .7})`; ctx.beginPath(); ctx.arc(fx, fy, s * .14, 0, 7); ctx.fill(); } }
+  if (p.kind === 'meteor') {
+    if (a < .55) { const b = a / .55, mx = sx + (1 - b) * s * 7, my = sy - (1 - b) * s * 9; const g = ctx.createLinearGradient(mx, my, mx + s * 2, my - s * 2.6); g.addColorStop(0, 'rgba(255,220,150,1)'); g.addColorStop(1, 'rgba(255,90,30,0)'); ctx.strokeStyle = g; ctx.lineWidth = s * .35; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + s * 2, my - s * 2.6); ctx.stroke(); ctx.fillStyle = '#fff4d0'; ctx.beginPath(); ctx.arc(mx, my, s * .25, 0, 7); ctx.fill(); }
+    else { const b = (a - .55) / .45; const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, s * 2.5 * b + 1); g.addColorStop(0, `rgba(255,240,200,${1 - b})`); g.addColorStop(.4, `rgba(255,120,40,${.8 * (1 - b)})`); g.addColorStop(1, 'rgba(255,60,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, s * 2.5 * b + 1, 0, 7); ctx.fill(); }
+  }
+  if (p.kind === 'flash') { ctx.fillStyle = `rgba(255,255,255,${Math.max(0, .85 - a * 1.4)})`; ctx.fillRect(0, 0, W, H); const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, s * 5); g.addColorStop(0, `rgba(255,230,180,${1 - a})`); g.addColorStop(1, 'rgba(255,100,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, s * 5, 0, 7); ctx.fill(); }
+  if (p.kind === 'miasma') { for (let i = 0; i < 6; i++) { const ang = i + now / 900; ctx.fillStyle = `rgba(120,200,90,${.28 * (1 - a)})`; ctx.beginPath(); ctx.arc(sx + Math.cos(ang) * s * (1 + a * 2), sy + Math.sin(ang) * s * (1 + a * 2) * .6, s * (.7 + a), 0, 7); ctx.fill(); } }
+}
+function drawBubble(b, now, s) {
+  const T = R.turns[Math.min(R.turns.length - 1, Math.floor(pos))];
+  const home = T.cities.filter((c) => c.o === b.civ).sort((a, c) => (c.cap - a.cap) || (c.p - a.p))[0];
+  if (!home) return;
+  const a = (now - b.born) / b.life, alpha = a < .08 ? a / .08 : a > .9 ? (1 - a) / .1 : 1;
+  const [cx, cy] = toScreen(home.x + .5, home.y + .5);
+  const fs = 14, maxW = 260;
+  ctx.font = `600 ${fs}px Inter`;
+  const words = b.text.split(' '), lines = []; let line = '';
+  for (const w of words) { const tl = line ? line + ' ' + w : w; if (ctx.measureText(tl).width > maxW) { lines.push(line); line = w; } else line = tl; if (lines.length >= 4) break; }
+  if (line && lines.length < 4) lines.push(line);
+  const bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 22, bh = lines.length * (fs + 5) + 30;
+  let bx = Math.min(W - bw - 12, Math.max(12, cx - bw / 2)), by = Math.max(110, cy - s * .9 - bh - 10);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = 'rgba(8,12,22,.92)'; ctx.strokeStyle = R.meta.civs[b.civ].color; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 10); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(Math.min(Math.max(cx, bx + 14), bx + bw - 14) - 8, by + bh); ctx.lineTo(cx, cy - s * .6); ctx.lineTo(Math.min(Math.max(cx, bx + 14), bx + bw - 14) + 8, by + bh); ctx.fill();
+  ctx.fillStyle = R.meta.civs[b.civ].color; ctx.font = `800 12px Inter`; ctx.textAlign = 'left'; ctx.fillText(T.civs[b.civ].name.toUpperCase(), bx + 11, by + 17);
+  ctx.fillStyle = '#fff'; ctx.font = `600 ${fs}px Inter`; lines.forEach((l, i) => ctx.fillText(l, bx + 11, by + 36 + i * (fs + 5)));
+  ctx.globalAlpha = 1;
+}
+
+// ---------- events → banners, toasts, captions, bubbles ----------
+const BANNER = { war: 'WAR', capture: 'CONQUEST', eliminated: 'A REALM FALLS', treaty: 'DIPLOMACY', strike: 'WRATH OF THE HEAVENS', doom: 'DOOMSDAY', revolt: 'REVOLT', hero: 'A CHAMPION FALLS', crisis: 'THE NARRATOR SPEAKS', victory: 'VICTORY', sabotage: 'SCANDAL', disaster: 'CATASTROPHE' };
+function headlineFor(e) {
+  const tx = e.text;
+  if (e.type === 'war') return tx.startsWith('BETRAYAL') ? ['BETRAYAL', tx.replace(/^BETRAYAL!\s*/, '')] : ['WAR', tx];
+  if (e.type === 'capture') return [/capital/.test(tx) ? 'A CAPITAL FALLS' : 'CONQUEST', tx];
+  return [BANNER[e.type] || 'NEWS', tx];
+}
+function onEnterTurn(k, now) {
+  const T = R.turns[k]; if (!T) return;
+  if (T.veilOpen && k > 0 && !R.turns[k - 1].veilOpen) { veilFall = now; queueBanner('THE VEIL HAS FALLEN', 'The borders are open. Anything goes.', 'WORLD EVENT'); for (const [x, y] of veilTiles) if (Math.random() < .5) particles.push({ kind: 'spark', x: x + .5, y: y + .5, vx: (Math.random() - .5) * 3, vy: -Math.random() * 3, born: now, life: 1400 }); }
+  let focus = null;
+  for (const e of T.events || []) {
+    if (e.x !== undefined) spawn(e, now);
+    if (e.type === 'chronicle') { showCaption(e); continue; }
+    if (!e.big) continue;
+    const major = ['war', 'eliminated', 'strike', 'doom', 'revolt', 'hero', 'crisis', 'victory'].includes(e.type) || (e.type === 'capture' && /capital/.test(e.text)) || (e.type === 'treaty' && /ALLIANCE|chose each other/.test(e.text));
+    if (major) { const [h, s2] = headlineFor(e); queueBanner(h, s2, yearOf(k)); } else toast(e, k);
+    if (e.x !== undefined && (!focus || major)) focus = e;
+  }
+  for (const m of T.messages || []) if (m.to === 'all' && (m.reaction || Math.random() < .5)) bubbles.push({ civ: m.from, text: m.text, born: now + bubbles.length * 700, life: 6000 });
+  if (bubbles.length > 4) bubbles = bubbles.slice(-4);
+  if (director && play && focus) { cam.tx = focus.x + .5; cam.ty = focus.y + .5; cam.tz = 2.1; cam.hold = now + 3200; }
+}
+function queueBanner(h, s2, k) { bannerQ.push({ h, s: s2, k }); if (bannerQ.length > 4) bannerQ.splice(1, bannerQ.length - 4); pumpBanner(); }
+function pumpBanner() {
+  if (bannerBusy || !bannerQ.length) return;
+  const b = bannerQ.shift(), el = $('banner');
+  el.innerHTML = `<div class="k">${esc(b.k)}</div><div class="h">${esc(b.h)}</div><div class="s">${esc(b.s)}</div>`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  bannerBusy = setTimeout(() => { bannerBusy = 0; pumpBanner(); }, 3300);
+}
+function toast(e, k) {
+  const d = document.createElement('div'); d.className = 'toast glass';
+  const civ = e.civs?.[0]; if (civ !== undefined && R.meta.civs[civ]) d.style.borderLeftColor = R.meta.civs[civ].color;
+  d.innerHTML = `<span class="t">${esc(when(k))}</span>${esc(e.text)}`;
+  $('toasts').prepend(d); setTimeout(() => d.remove(), 5000);
+  while ($('toasts').children.length > 4) $('toasts').lastChild.remove();
+}
+function showCaption(e) {
+  const el = $('caption'); clearTimeout(captionTimer);
+  el.innerHTML = `<b>THE CHRONICLE · ${RT() ? `YEARS ${e.from * ypt()}–${e.to * ypt()}` : `TURNS ${e.from}–${e.to}`}</b><span></span>`;
+  el.hidden = false; el.style.opacity = 1;
+  const span = el.querySelector('span'); let i = 0;
+  const type = () => { span.textContent = e.text.slice(0, i); i += 3; if (i <= e.text.length + 3) captionTimer = setTimeout(type, 18); else captionTimer = setTimeout(() => { el.style.opacity = 0; captionTimer = setTimeout(() => (el.hidden = true), 700); }, 7000 + e.text.length * 25); };
+  type();
+}
+
+// ---------- panel ----------
+const relOf = (T, a, b) => T.rel[a < b ? `${a}-${b}` : `${b}-${a}`];
+function drawBoard(k) {
+  const T = R.turns[k], civs = R.meta.civs;
+  const order = civs.map((c, i) => i).sort((a, b) => T.civs[b].score - T.civs[a].score);
+  $('board').innerHTML = order.map((i) => {
+    const c = civs[i], s = T.civs[i];
+    const rels = T.veilOpen && s.alive ? civs.map((o, j) => (j === i || !T.civs[j].alive ? '' : `<span class="chip ${relOf(T, i, j)}">${relOf(T, i, j) === 'war' ? 'war' : relOf(T, i, j) === 'alliance' ? 'allied' : 'peace'}: ${esc(T.civs[j].name)}</span>`)).join('') : '';
+    const doc = [s.origin, ...Object.values(s.doctrines || {})].filter(Boolean).join(' · ');
+    return `<div class="civ ${s.alive ? '' : 'dead'}"><div class="bar" style="background:${c.color}"></div>
+      <div class="head"><div class="cname">${esc(s.name)}</div>${s.motto ? `<div class="motto">“${esc(s.motto)}”</div>` : ''}<div class="cmodel">${esc(c.label)}${doc ? ` · ${esc(doc)}` : ''}${s.policy && s.policy !== 'balanced' ? ` · ${esc(s.policy.replace('_', ' '))}` : ''}</div></div>
+      <div class="cscore" style="color:${c.color}">${s.alive ? s.score : '✕'}</div>
+      <div class="stats">${s.alive ? `<span><b>${s.cities}</b> cities</span><span><b>${s.pop}</b> people</span><span><b>${s.units}</b> soldiers</span><span><b>${s.gold}</b> gold</span><span>tech <b>${s.tech}</b></span>${s.kills !== undefined && (s.kills || s.losses) ? `<span>⚔ <b>${s.kills}</b> slain · <b>${s.losses}</b> lost</span>` : ''}` : '<span>Eliminated</span>'}</div>
+      <div class="rels">${rels}</div></div>`;
+  }).join('');
+}
+const civTag = (i, k) => `<b style="color:${R.meta.civs[i].color}">${esc(R.turns[k].civs[i].name)}</b>`;
+function drawFeed(k) {
+  const civs = R.meta.civs, T = R.turns[k];
+  let html = '';
+  if (tab === 'highlights') { $('feed').innerHTML = highlights(k); return; }
+  if (tab === 'minds') {
+    html = civs.map((c, i) => {
+      let j = k; while (j > 0 && !R.turns[j].thoughts?.[i]) j--;
+      const th = R.turns[j]?.thoughts?.[i];
+      return `<div class="mind" style="border-color:${c.color}">${civTag(i, k)} <span class="t">${esc(c.label)}${th && j !== k ? ` · ${RT() ? 'year ' + j * ypt() : 'turn ' + j}` : ''}</span><p>${th ? esc(th) : '<span class="empty">No thoughts yet.</span>'}</p>${T.civs[i].notes ? `<details><summary class="t">Private notes</summary><pre>${esc(T.civs[i].notes)}</pre></details>` : ''}</div>`;
+    }).join('');
+  } else {
+    const items = [];
+    for (let j = k; j >= 1 && items.length < 200; j--) {
+      const t = R.turns[j];
+      for (const m of [...(t.messages || [])].reverse()) items.push({ j, m });
+      if (tab === 'chronicle') for (const e of [...(t.events || [])].reverse()) if (e.public || e.big || e.type === 'chronicle') items.push({ j, e });
+    }
+    html = items.map(({ j, m, e }) => {
+      if (m) return `<div class="msg ${m.to === 'all' ? '' : 'private'}" style="border-left:4px solid ${civs[m.from].color}"><span class="t">${when(j)}</span>${civTag(m.from, k)} <span class="t">${m.reaction ? 'reacts' : `→ ${m.to === 'all' ? 'everyone' : esc(T.civs[m.to].name) + ' · private'}`}</span><p>${esc(m.text)}</p></div>`;
+      if (e.type === 'chronicle') return `<div class="chron"><b>CHRONICLE · ${RT() ? `YEARS ${e.from * ypt()}–${e.to * ypt()}` : `TURNS ${e.from}–${e.to}`}</b>${esc(e.text)}</div>`;
+      return `<div class="ev ${e.big ? 'big' : ''} ${esc(e.type)}"><span class="t">${when(j)}</span>${esc(e.text)}</div>`;
+    }).join('') || `<div class="empty">${T.veilOpen ? 'Nothing yet.' : 'The Veil stands. No contact between realms yet.'}</div>`;
+  }
+  $('feed').innerHTML = html;
+}
+function highlights(k) {
+  const civs = R.meta.civs, T = R.turns[k];
+  const name = (i) => `<b style="color:${civs[i].color}">${esc(T.civs[i].name)}</b>`;
+  let h = '<div class="hl">';
+  // the leaders' first words: personalities diverge from the very first move
+  h += '<h4>OPENING MOVES</h4>';
+  h += civs.map((c, i) => {
+    let j = 1; while (j <= k && !R.turns[j]?.thoughts?.[i]) j++;
+    const th = j <= k ? R.turns[j].thoughts[i] : '';
+    return th ? `<div class="q">${name(i)} <span class="t">${esc(c.label)}</span><br>${esc(th.slice(0, 260))}${th.length > 260 ? '…' : ''}</div>` : '';
+  }).join('') || '<div class="empty">No moves yet.</div>';
+  // best lines: in-character reactions and public speeches
+  const lines = [];
+  for (let j = 1; j <= k; j++) for (const m of R.turns[j].messages || []) if (m.to === 'all' && m.text.length > 25) lines.push({ j, m, w: (m.reaction ? 2 : 1) + Math.min(m.text.length, 200) / 200 + (/!|\?/.test(m.text) ? .3 : 0) });
+  const seen = new Set(), best = lines.sort((a, b) => b.w - a.w).filter(({ m }) => { const key = m.text.slice(0, 40); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 8).sort((a, b) => a.j - b.j);
+  h += '<h4>BEST LINES</h4>' + (best.map(({ j, m }) => `<div class="q">“${esc(m.text)}”<i>${name(m.from)} · ${when(j)}</i></div>`).join('') || '<div class="empty">Nobody has spoken yet.</div>');
+  // wars of the age with casualties
+  const wars = (R.wars || []).filter((w) => w.start <= k);
+  h += '<h4>WARS OF THE AGE</h4>' + (wars.map((w) => {
+    const span = RT() ? `years ${w.start * ypt()}–${w.end !== null && w.end <= k ? w.end * ypt() : 'now'}` : `turns ${w.start}–${w.end !== null && w.end <= k ? w.end : 'now'}`;
+    return `<div class="war"><span>${w.betrayal ? '🗡 ' : ''}${name(w.a)} vs ${name(w.b)}<br><span class="t">${span}</span></span><span style="text-align:right">${w.lossA + w.lossB} units fell<br><span class="t">cities taken ${w.takenByA}–${w.takenByB}</span></span></div>`;
+  }).join('') || '<div class="empty">No wars yet.</div>');
+  return h + '</div>';
+}
+function drawMarks() {
+  if (!R) return;
+  const c = $('marks'), w = c.clientWidth, h = c.clientHeight; c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const n = R.turns.length - 1 || 1, X = (k) => 8 + (w - 16) * k / n;
+  g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(8, h / 2 - 3, w - 16, 6);
+  g.fillStyle = '#f2c14e'; g.fillRect(8, h / 2 - 3, (w - 16) * pos / n, 6);
+  const vt = R.meta.cfg.veilTurns + 1; if (vt <= n) { g.fillStyle = '#b49cff'; g.fillRect(X(vt) - 1.5, 4, 3, h - 8); }
+  R.turns.forEach((t, k) => { for (const e of t.events || []) { if (!e.big) continue; const col = { war: '#ff5a5a', capture: '#f2c14e', strike: '#ff8a3d', doom: '#fff', revolt: '#ff5a5a', eliminated: '#fff', chronicle: '#b49cff' }[e.type]; if (!col) continue; g.fillStyle = col; g.fillRect(X(k) - 1, e.type === 'chronicle' ? h - 9 : 6, 2, 7); } });
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(X(pos), h / 2, 8, 0, 7); g.fill();
+}
+
+// ---------- UI state ----------
+let shownK = -1;
+function refresh(force) {
+  const k = Math.min(R.turns.length - 1, Math.floor(pos));
+  const cfg = R.meta.cfg, T = R.turns[k];
+  $('yearnum').textContent = RT() ? `Year ${Math.round(pos * ypt())}` : `Turn ${k}`;
+  const vp = $('veilpill'); vp.className = T.veilOpen ? 'open' : ''; vp.textContent = T.veilOpen ? 'THE VEIL HAS FALLEN' : `THE VEIL STANDS · FALLS ${RT() ? `IN YEAR ${(cfg.veilTurns + 1) * ypt()}` : `ON TURN ${cfg.veilTurns + 1}`}`;
+  if (k !== shownK || force) { shownK = k; drawBoard(k); drawFeed(k); }
+  $('slider').value = pos;
+  const fin = R.winner && k === R.turns.length - 1;
+  const pb = $('pausebar'); pb.hidden = !R.paused; if (R.paused) pb.textContent = `⏸ World paused: Claude plan limit reached. Resumes ${new Date(R.paused.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  $('win').hidden = !fin || play;
+  if (fin) { $('wint').textContent = `${T.civs[R.winner.idx].name} wins`; $('winr').textContent = `${R.meta.civs[R.winner.idx].label} · ${R.winner.reason}`; }
+  drawMarks();
+}
+let lastNow = performance.now();
+function loop(now) {
+  const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now;
+  if (R) {
+    if (play) {
+      pos = Math.min(R.turns.length - 1, pos + dt * +$('speed').value);
+      const k = Math.floor(pos);
+      if (k !== lastK) { for (let j = Math.max(lastK + 1, k); j <= k; j++) onEnterTurn(j, now); lastK = k; }
+      if (pos >= R.turns.length - 1) { setPlay(false); }
+    }
+    refresh();
+  }
+  draw(now);
+  requestAnimationFrame(loop);
+}
+function setPlay(p) { play = p; $('play').textContent = p ? '❚❚' : '▶'; $('play').classList.toggle('on', p); if (!p) { cam.hold = 0; } refresh(true); }
+$('play').onclick = () => { if (!R) return; if (!play && pos >= R.turns.length - 1) { pos = 0; lastK = -1; } setPlay(!play); };
+$('slider').oninput = (e) => { pos = +e.target.value; lastK = Math.floor(pos); follow = pos >= R.turns.length - 1.01; refresh(true); };
+$('slider').onchange = () => { onEnterTurn(Math.floor(pos), performance.now()); };
+$('dirbtn').onclick = () => { director = !director; $('dirbtn').classList.toggle('on', director); if (!director) { cam.hold = 0; } };
+$('fsbtn').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch {} };
+$('panelbtn').onclick = () => { $('panel').hidden = !$('panel').hidden; $('panelbtn').classList.toggle('on', !$('panel').hidden); };
+if (window.innerWidth <= 820) $('panel').hidden = true; else $('panelbtn').classList.add('on');
+document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)); drawFeed(Math.floor(pos)); });
+$('loadbtn').onclick = () => $('file').click();
+$('file').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { load(JSON.parse(await f.text())); pos = 0; lastK = -1; setPlay(true); } catch { $('sub').textContent = 'That file is not a Veilfall replay.'; } };
+document.addEventListener('keydown', (e) => {
+  if (!R || e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+  if (e.key === 'ArrowRight') { pos = Math.min(R.turns.length - 1, Math.floor(pos) + 1); lastK = pos; onEnterTurn(pos, performance.now()); refresh(true); }
+  if (e.key === 'ArrowLeft') { pos = Math.max(0, Math.ceil(pos) - 1); lastK = pos; refresh(true); }
+});
+// pan & zoom
+let drag = null;
+cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, cx: cam.tx, cy: cam.ty }; cv.classList.add('drag'); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', (e) => {
+  if (drag) { const s = fitScale() * cam.z; cam.tx = cam.x = drag.cx - (e.clientX - drag.x) / s; cam.ty = cam.y = drag.cy - (e.clientY - drag.y) / s; cam.hold = 0; return; }
+  if (!R) return;
+  const r = cv.getBoundingClientRect(), [wx, wy] = toWorld(e.clientX - r.left, e.clientY - r.top), x = Math.floor(wx), y = Math.floor(wy);
+  if (x < 0 || y < 0 || x >= N || y >= N) return ($('tip').hidden = true);
+  const T = R.turns[Math.floor(pos)], names = { '.': 'Plains', f: 'Forest', h: 'Hills', d: 'Desert', '^': 'Mountains', '~': 'Water', '*': 'Heartland ruins' };
+  const o = T.owner[y * N + x], city = T.cities.find((c) => c.x === x && c.y === y), us = T.units.filter((u) => u[2] === x && u[3] === y);
+  let h = `<b>${names[R.meta.terrain[y * N + x]]}</b>${o !== '.' ? ` · ${esc(T.civs[+o].name)}` : ''}`;
+  if (city) h += `<br>${city.cap ? '★ ' : ''}<b>${esc(city.n)}</b> · ${city.p} people · walls ${city.w ? 'yes' : 'no'} · ${city.hp}/20 hp${city.b ? `<br>Building ${esc(city.b)}` : ''}`;
+  if (us.length) h += '<br>' + us.map((u) => `${esc(T.civs[u[0]].name)} ${u[1] === 'hero' ? '★ champion' : u[1]} (${u[4]} hp)`).join('<br>');
+  const tip = $('tip'); tip.innerHTML = h; tip.hidden = false;
+  tip.style.left = Math.min(e.clientX + 16, window.innerWidth - 280) + 'px'; tip.style.top = Math.min(e.clientY + 16, window.innerHeight - 120) + 'px';
+});
+cv.addEventListener('pointerup', () => { drag = null; cv.classList.remove('drag'); });
+cv.addEventListener('pointerleave', () => { $('tip').hidden = true; });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(), [wx, wy] = toWorld(e.clientX - r.left, e.clientY - r.top); const z = Math.max(.7, Math.min(5, cam.tz * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); cam.tx = wx - (wx - cam.x) * cam.z / z; cam.ty = wy - (wy - cam.y) * cam.z / z; cam.tz = z; cam.hold = 0; }, { passive: false });
+cv.addEventListener('dblclick', () => { cam.tx = cam.ty = (N - 1) / 2 + .5; cam.tz = 1; });
+
+function load(data) {
+  if (!data || !data.turns || !data.turns.length) return false;
+  const fresh = !R || R.id !== data.id;
+  R = data; N = R.meta.n;
+  if (fresh) { buildTerrain(); cache.clear(); cam.x = cam.tx = cam.y = cam.ty = (N - 1) / 2 + .5; }
+  $('slider').max = R.turns.length - 1;
+  $('sub').textContent = R.meta.civs.map((c) => c.label).join(' vs ');
+  $('demo').hidden = !R.demo;
+  $('loading').hidden = true;
+  if (follow && !play && !fresh) pos = R.turns.length - 1;
+  refresh(true);
+  return true;
+}
+async function poll(first) {
+  try {
+    const r = await fetch('replay.json', { cache: 'no-store' });
+    const d = await r.json();
+    if (d && d.turns) {
+      if (!R || d.turns.length !== R.turns.length || d.id !== R.id) load(d);
+      if (first) { pos = 0; lastK = -1; if (d.winner) setTimeout(() => setPlay(true), 800); else { pos = d.turns.length - 1; lastK = Math.floor(pos); } }
+      if (d.winner) return;
+    }
+  } catch { if (first) $('loading').textContent = 'No match found. Start one with: node civ.js'; }
+  setTimeout(() => poll(false), 2500);
+}
+requestAnimationFrame(loop);
+poll(true);
+}
+</script>

@@ -1,0 +1,15 @@
+{
+  "name": "veilfall",
+  "version": "0.1.0",
+  "description": "A civilization strategy game where AI models (Claude Opus, Sonnet, Haiku, Gemini) compete to win.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node civ.js",
+    "demo": "node civ.js --stand-in"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0"
+  }
+}
