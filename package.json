@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node civ.js",
-    "demo": "node civ.js --stand-in",
+    "demo": "node civ.js --stand-in --bots-only --no-save",
     "test": "node --test"
   },
   "engines": { "node": ">=20" },
