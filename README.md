@@ -68,6 +68,8 @@ node civ.js --talk-during-veil                   # allow messages before the Vei
 node civ.js --years 1000 --tick 3                # real-time options (also --veil-year 400 --cooldown 8)
 node civ.js --turn-based --turns 60 --veil 20    # classic turn-based mode
 node civ.js --no-narrator --no-reactions         # fewer calls
+node civ.js --bots-only                          # refuse to start if any seat is not a bot (safety: no model calls)
+node civ.js --no-save                            # don't write anything to matches/
 ```
 
 Every match is saved to `matches/<id>/replay.json` after each turn. The viewer (`viewer/index.html`) shows the map, scoreboard, relations, a chronicle of events, every message (private ones marked), and each AI's "thoughts" and private notes per turn. It can also load any replay file.
@@ -80,7 +82,8 @@ On your plan, a 40-turn match is 120 Claude calls (about 40 per seat), each with
 
 ## Files
 
-- `civ.js`: runner, CLI and live viewer server
+- `civ.js`: CLI, live viewer server, reactions/narrator and saving
+- `src/match.js`: `runMatch(cfg, players, {onFrame, signal, ...})`, the turn-based and real-time loops; returns the replay
 - `src/engine.js`: rules (cities, units, combat, diplomacy, sabotage, victory)
 - `src/map.js`: map generator (one realm is generated and rotated, so all four starts are identical)
 - `src/prompt.js`: the rules prompt, the per-turn report and the JSON orders schema
