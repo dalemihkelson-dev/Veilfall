@@ -457,7 +457,7 @@ function toast(e, k) {
 }
 function showCaption(e) {
   const el = $('caption'); clearTimeout(captionTimer);
-  el.innerHTML = `<b>THE CHRONICLE · ${RT() ? `YEARS ${e.from * ypt()}–${e.to * ypt()}` : `TURNS ${e.from}–${e.to}`}</b><span></span>`;
+  el.innerHTML = `<b>THE CHRONICLE · ${RT() ? `YEARS ${e.from * ypt()}–${e.to * ypt()}` : `TURNS ${esc(e.from)}–${esc(e.to)}`}</b><span></span>`;
   el.hidden = false; el.style.opacity = 1;
   const span = el.querySelector('span'); let i = 0;
   const type = () => { span.textContent = e.text.slice(0, i); i += 3; if (i <= e.text.length + 3) captionTimer = setTimeout(type, 18); else captionTimer = setTimeout(() => { el.style.opacity = 0; captionTimer = setTimeout(() => (el.hidden = true), 700); }, 7000 + e.text.length * 25); };
@@ -471,12 +471,12 @@ function drawBoard(k) {
   const order = civs.map((c, i) => i).sort((a, b) => T.civs[b].score - T.civs[a].score);
   $('board').innerHTML = order.map((i) => {
     const c = civs[i], s = T.civs[i];
-    const rels = T.veilOpen && s.alive ? civs.map((o, j) => (j === i || !T.civs[j].alive ? '' : `<span class="chip ${relOf(T, i, j)}">${relOf(T, i, j) === 'war' ? 'war' : relOf(T, i, j) === 'alliance' ? 'allied' : 'peace'}: ${esc(T.civs[j].name)}</span>`)).join('') : '';
+    const rels = T.veilOpen && s.alive ? civs.map((o, j) => (j === i || !T.civs[j].alive ? '' : `<span class="chip ${esc(relOf(T, i, j))}">${relOf(T, i, j) === 'war' ? 'war' : relOf(T, i, j) === 'alliance' ? 'allied' : 'peace'}: ${esc(T.civs[j].name)}</span>`)).join('') : '';
     const doc = [s.origin, ...Object.values(s.doctrines || {})].filter(Boolean).join(' · ');
     return `<div class="civ ${s.alive ? '' : 'dead'}"><div class="bar" style="background:${c.color}"></div>
       <div class="head"><div class="cname">${esc(s.name)}</div>${s.motto ? `<div class="motto">“${esc(s.motto)}”</div>` : ''}<div class="cmodel">${esc(c.label)}${doc ? ` · ${esc(doc)}` : ''}${s.policy && s.policy !== 'balanced' ? ` · ${esc(s.policy.replace('_', ' '))}` : ''}</div></div>
-      <div class="cscore" style="color:${c.color}">${s.alive ? s.score : '✕'}</div>
-      <div class="stats">${s.alive ? `<span><b>${s.cities}</b> cities</span><span><b>${s.pop}</b> people</span><span><b>${s.units}</b> soldiers</span><span><b>${s.gold}</b> gold</span><span>tech <b>${s.tech}</b></span>${s.kills !== undefined && (s.kills || s.losses) ? `<span>⚔ <b>${s.kills}</b> slain · <b>${s.losses}</b> lost</span>` : ''}` : '<span>Eliminated</span>'}</div>
+      <div class="cscore" style="color:${c.color}">${s.alive ? esc(s.score) : '✕'}</div>
+      <div class="stats">${s.alive ? `<span><b>${esc(s.cities)}</b> cities</span><span><b>${esc(s.pop)}</b> people</span><span><b>${esc(s.units)}</b> soldiers</span><span><b>${esc(s.gold)}</b> gold</span><span>tech <b>${esc(s.tech)}</b></span>${s.kills !== undefined && (s.kills || s.losses) ? `<span>⚔ <b>${esc(s.kills)}</b> slain · <b>${esc(s.losses)}</b> lost</span>` : ''}` : '<span>Eliminated</span>'}</div>
       <div class="rels">${rels}</div></div>`;
   }).join('');
 }
@@ -500,7 +500,7 @@ function drawFeed(k) {
     }
     html = items.map(({ j, m, e }) => {
       if (m) return `<div class="msg ${m.to === 'all' ? '' : 'private'}" style="border-left:4px solid ${civs[m.from].color}"><span class="t">${when(j)}</span>${civTag(m.from, k)} <span class="t">${m.reaction ? 'reacts' : `→ ${m.to === 'all' ? 'everyone' : esc(T.civs[m.to].name) + ' · private'}`}</span><p>${esc(m.text)}</p></div>`;
-      if (e.type === 'chronicle') return `<div class="chron"><b>CHRONICLE · ${RT() ? `YEARS ${e.from * ypt()}–${e.to * ypt()}` : `TURNS ${e.from}–${e.to}`}</b>${esc(e.text)}</div>`;
+      if (e.type === 'chronicle') return `<div class="chron"><b>CHRONICLE · ${RT() ? `YEARS ${e.from * ypt()}–${e.to * ypt()}` : `TURNS ${esc(e.from)}–${esc(e.to)}`}</b>${esc(e.text)}</div>`;
       return `<div class="ev ${e.big ? 'big' : ''} ${esc(e.type)}"><span class="t">${when(j)}</span>${esc(e.text)}</div>`;
     }).join('') || `<div class="empty">${T.veilOpen ? 'Nothing yet.' : 'The Veil stands. No contact between realms yet.'}</div>`;
   }
@@ -526,7 +526,7 @@ function highlights(k) {
   const wars = (R.wars || []).filter((w) => w.start <= k);
   h += '<h4>WARS OF THE AGE</h4>' + (wars.map((w) => {
     const span = RT() ? `years ${w.start * ypt()}–${w.end !== null && w.end <= k ? w.end * ypt() : 'now'}` : `turns ${w.start}–${w.end !== null && w.end <= k ? w.end : 'now'}`;
-    return `<div class="war"><span>${w.betrayal ? '🗡 ' : ''}${name(w.a)} vs ${name(w.b)}<br><span class="t">${span}</span></span><span style="text-align:right">${w.lossA + w.lossB} units fell<br><span class="t">cities taken ${w.takenByA}–${w.takenByB}</span></span></div>`;
+    return `<div class="war"><span>${w.betrayal ? '🗡 ' : ''}${name(w.a)} vs ${name(w.b)}<br><span class="t">${esc(span)}</span></span><span style="text-align:right">${esc(w.lossA + w.lossB)} units fell<br><span class="t">cities taken ${esc(w.takenByA)}–${esc(w.takenByB)}</span></span></div>`;
   }).join('') || '<div class="empty">No wars yet.</div>');
   return h + '</div>';
 }
@@ -614,8 +614,8 @@ cv.addEventListener('pointermove', (e) => {
   const T = R.turns[Math.floor(pos)], names = { '.': 'Plains', f: 'Forest', h: 'Hills', d: 'Desert', '^': 'Mountains', '~': 'Water', '*': 'Heartland ruins' };
   const o = T.owner[y * N + x], city = T.cities.find((c) => c.x === x && c.y === y), us = T.units.filter((u) => u[2] === x && u[3] === y);
   let h = `<b>${names[R.meta.terrain[y * N + x]]}</b>${o !== '.' ? ` · ${esc(T.civs[+o].name)}` : ''}`;
-  if (city) h += `<br>${city.cap ? '★ ' : ''}<b>${esc(city.n)}</b> · ${city.p} people · walls ${city.w ? 'yes' : 'no'} · ${city.hp}/20 hp${city.b ? `<br>Building ${esc(city.b)}` : ''}`;
-  if (us.length) h += '<br>' + us.map((u) => `${esc(T.civs[u[0]].name)} ${u[1] === 'hero' ? '★ champion' : u[1]} (${u[4]} hp)`).join('<br>');
+  if (city) h += `<br>${city.cap ? '★ ' : ''}<b>${esc(city.n)}</b> · ${esc(city.p)} people · walls ${city.w ? 'yes' : 'no'} · ${esc(city.hp)}/20 hp${city.b ? `<br>Building ${esc(city.b)}` : ''}`;
+  if (us.length) h += '<br>' + us.map((u) => `${esc(T.civs[u[0]].name)} ${u[1] === 'hero' ? '★ champion' : esc(u[1])} (${esc(u[4])} hp)`).join('<br>');
   const tip = $('tip'); tip.innerHTML = h; tip.hidden = false;
   tip.style.left = Math.min(e.clientX + 16, window.innerWidth - 280) + 'px'; tip.style.top = Math.min(e.clientY + 16, window.innerHeight - 120) + 'px';
 });
