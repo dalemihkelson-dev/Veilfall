@@ -30,7 +30,7 @@ export async function playBotMatch({ seed, veilTurns = 25, maxTurns = 80, era1Tu
   const sorted = [...scores].sort((a, b) => b - a);
   return {
     seed, winner: s.winner, kind, turns: s.turn, firstWar: firstWar.turn, eliminated,
-    scores, margin: sorted[0] - sorted[1],
+    scores, margin: sorted[0] - sorted[1], relMargin: sorted[0] ? (sorted[0] - sorted[1]) / sorted[0] : 0,
     cities: s.civs.map((c) => civCities(s, c.idx).length),
   };
 }
@@ -55,7 +55,10 @@ export function summarise(results) {
     medianTurns: median(results.map((r) => r.turns)),
     medianFirstWar: median(wars), noWarMatches: n - wars.length,
     medianMargin: median(results.map((r) => r.margin)),
-    closeFinishes: pct(results.filter((r) => r.kind === 'score at time limit' && r.margin <= 10).length, n),
+    medianRelMargin: pct(Math.round(100 * median(results.map((r) => r.relMargin))), 100),
+    // close: runner-up within 10% of the winner's score; blowout: runner-up under 60% of it
+    closeFinishes: pct(results.filter((r) => r.relMargin <= 0.10).length, n),
+    blowouts: pct(results.filter((r) => r.relMargin >= 0.40).length, n),
     medianEliminations: median(results.map((r) => r.eliminated.length)),
   };
 }
@@ -74,6 +77,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`Seat wins A/B/C/D: ${sum.seatWins.join(' / ')}  (${sum.seatWinPct.join(' / ')}); seat bias ${sum.seatBias}`);
     console.log(`How games end: ${Object.entries(sum.winKinds).map(([k, v]) => `${k} ${v} (${pct(v, matches)})`).join(', ')}`);
     console.log(`Median length ${sum.medianTurns} turns; median first war turn ${sum.medianFirstWar ?? 'none'}; matches with no war ${sum.noWarMatches}`);
-    console.log(`Median winning margin ${sum.medianMargin} points; close score finishes (margin <= 10) ${sum.closeFinishes}; median eliminations ${sum.medianEliminations}`);
+    console.log(`Median winning margin ${sum.medianMargin} points (${sum.medianRelMargin} of the winner's score); close finishes (runner-up within 10%) ${sum.closeFinishes}; blowouts (runner-up under 60%) ${sum.blowouts}; median eliminations ${sum.medianEliminations}`);
   }
 }
