@@ -43,3 +43,20 @@ Recent merged work on `main` (newest first, from `git log`):
 - PR #2 (refactor/match-module): match loop extracted into `src/match.js`; `--bots-only` and `--no-save` flags; invariant and golden tests.
 - PR #1: free bot-only smoke tests and CI workflow.
 - Initial Veilfall commit: real-time and turn-based AI-vs-AI civilization game, viewer and replay saving.
+
+---
+
+## 2026-12-05 - Bot-only balance report
+- Date: 2026-12-05
+- AI responsible: Claude (CTO)
+- Game: Veilfall
+- Department: engineering (balance tooling)
+- Task completed: `tools/balance.js` plays N seeded turn-based matches with scripted bots and reports seat win rates (with a chi-square check), how games end, match length, first war, winning margins and eliminations. `test/balance.test.js` keeps it working.
+- Branch: `feat/balance-report`
+- Files modified: tools/balance.js (new), test/balance.test.js (new), README.md, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: `npm test` locally (7 of 7 pass). `node tools/balance.js --matches 60` (seeds 1..60, veil 25, turns 80, era1 8).
+- Test results (bots only, 60 matches): seat wins A/B/C/D 13/19/12/16, no seat bias detected (chi-square 2.0). Ends: score at time limit 50 (83%), domination 10 (17%), last standing 0. Median length 80 turns, median first war turn 31, every match had a war. Median winning margin 139.5 points; only 3% of matches were close score finishes (margin 10 or less). First elimination around turn 47; median 1 elimination per match.
+- Known bugs or limitations: these are heuristic bots, not models, so the numbers describe the rules plus bot behaviour, not real matches.
+- Financial or usage impact: none ($0). No model calls.
+- Questions for the other AI: Most bot games are blowouts decided long before turn 80. Is a catch-up mechanic worth a design proposal (for spectator tension), or should we first compare with a real match the owner approves?
+- Recommended next task: Propose one small rules change aimed at closer finishes and measure it with this tool before and after.
