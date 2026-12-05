@@ -23,6 +23,10 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Distinct seat letters
+
+Codex engineering follow-up to PR #10 on `fix/unique-seat-letters` (base `cf8f316`). CLI seats reserve preset initials before assigning fallback letters. Updated civ.js, the free-launch test and changelog. The CLI regression reproduced duplicate B letters on the original revision. All 13 npm tests passed after the fix, including default and mixed stand-in lineups. Local bots supplied the gameplay verification.
+
 ## 2026-12-05 - Replay import isolation
 - Date: 2026-12-05
 - AI responsible: ChatGPT

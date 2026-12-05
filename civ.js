@@ -64,12 +64,16 @@ else {
   const standIn = flag('stand-in');
   const seed = Number(opt('seed', Math.floor(Math.random() * 1e6)));
   const palette = ['#E8743B', '#9B6BF2', '#1FB5A0', '#3B82F6'];
+  const presetLetters = new Set(keys.map(k => PRESETS[k]?.letter));
   const usedLetters = new Set();
   const seats = keys.map((k, i) => {
     const p = PRESETS[k];
     if (!p) { console.error(`Unknown player "${k}". Options: ${Object.keys(PRESETS).join(', ')}`); process.exit(1); }
     let letter = p.letter;
-    if (usedLetters.has(letter)) letter = 'ABCD'[i];
+    if (usedLetters.has(letter)) {
+      const candidates = ['ABCD'[i], ...'ABCD'];
+      letter = candidates.find(candidate => !usedLetters.has(candidate) && !presetLetters.has(candidate));
+    }
     usedLetters.add(letter);
     const color = keys.indexOf(k) !== i || k === 'bot' ? palette[i] : p.color;
     const key = keys.filter((x) => x === k).length > 1 ? `${k}${i + 1}` : k;
