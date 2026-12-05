@@ -59,7 +59,7 @@ function serve() {
 
 if (replay) { serve(); }
 else {
-  const keys = opt('players', 'opus,sonnet,haiku,gemini').split(',').map((k) => k.trim().toLowerCase()).filter(Boolean);
+  const keys = opt('players', 'bot,bot,bot,bot').split(',').map((k) => k.trim().toLowerCase()).filter(Boolean);
   if (keys.length < 2 || keys.length > 4) { console.error('Use 2 to 4 players.'); process.exit(1); }
   const standIn = flag('stand-in');
   const seed = Number(opt('seed', Math.floor(Math.random() * 1e6)));
@@ -79,6 +79,7 @@ else {
     const humans = seats.filter((st) => st.provider !== 'bot').map((st) => st.label);
     if (humans.length) { console.error(`--bots-only: refusing to start, these seats are not bots: ${humans.join(', ')}. Use --players bot,bot,... or --stand-in.`); process.exit(1); }
   }
+  const allBots = seats.every((st) => st.provider === 'bot');
   const players = seats.map((st, i) => (st.provider === 'bot' ? new BotPlayer(PRESETS.bot, seed + i * 31) : makePlayer(st.preset, seed + i)));
 
   const missing = [];
@@ -110,13 +111,14 @@ else {
   let s, lastReact, lastNarrated = 0; // set in onStart
   const save = () => { if (noSave) return; replay.wars = s.wars; fs.writeFileSync(replayPath, JSON.stringify(replay)); };
 
-  console.log(`Claude seats play via ${players.some((p) => p.constructor.name === 'ClaudeCodePlayer') ? 'Claude Code on your plan (no API credits)' : 'the Anthropic API'}.`);
+  if (allBots) console.log('Local scripted match: no external model calls.');
+  else console.log(`Claude seats play via ${players.some((p) => p.constructor.name === 'ClaudeCodePlayer') ? 'Claude Code on your plan (no API credits)' : 'the Anthropic API'}.`);
 
   // ---- reactions (short in-character lines after dramatic moments) and the narrator
   const pending = new Set();
   const track = (p) => { pending.add(p); p.finally(() => pending.delete(p)); return p; };
   const reactGap = realtime ? 10 : 2;
-    const useReactions = !flag('no-reactions');
+    const useReactions = !allBots && !flag('no-reactions');
   const REACT_TYPES = new Set(['capture', 'war', 'strike', 'doom', 'eliminated', 'hero', 'revolt', 'treaty']);
   const react = (events) => {
     if (!useReactions) return;
@@ -135,7 +137,7 @@ else {
     }
   };
   let narrator = null;
-  if (!flag('no-narrator') && !standIn) {
+  if (!flag('no-narrator') && !allBots) {
     const viaApi = (process.env.CIV_CLAUDE_VIA === 'api') || ((process.env.CIV_CLAUDE_VIA || 'auto') === 'auto' && (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN));
     narrator = viaApi ? new AnthropicPlayer(PRESETS.haiku) : new ClaudeCodePlayer(PRESETS.haiku, { effort: 'low' });
   }
