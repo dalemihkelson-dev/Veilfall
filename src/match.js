@@ -28,6 +28,11 @@ const sleep = (ms, signal) => new Promise((resolve) => {
   signal?.addEventListener('abort', done, { once: true });
 });
 
+// Optional viewer-only settlement art key from the seat config. No effect on rules or snapshots.
+function artMeta(meta, seat) {
+  return typeof seat?.art === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(seat.art) ? { ...meta, art: seat.art } : meta;
+}
+
 export class FatalPlayerError extends Error {}
 
 /**
@@ -50,7 +55,7 @@ export async function runMatch(cfg, players, opts = {}) {
   const realtime = !!s.cfg.realtime;
   const replay = {
     version: 1, id, seed: s.cfg.seed, demo,
-    meta: { n: N, terrain: s.map.terrain.join(''), cfg: s.cfg, civs: s.civs.map((c) => ({ key: c.key, label: c.label, model: c.model, color: c.color, letter: c.letter })) },
+    meta: { n: N, terrain: s.map.terrain.join(''), cfg: s.cfg, civs: s.civs.map((c, i) => artMeta({ key: c.key, label: c.label, model: c.model, color: c.color, letter: c.letter }, gameCfg.players?.[i])) },
     turns: [snapshot(s, {}, {})], winner: null,
   };
   let evCursor = 0, msgCursor = 0, fatal = null;

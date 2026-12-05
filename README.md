@@ -70,7 +70,10 @@ node civ.js --turn-based --turns 60 --veil 20    # classic turn-based mode
 node civ.js --no-narrator --no-reactions         # fewer calls
 node civ.js --bots-only                          # refuse to start if any seat is not a bot (safety: no model calls)
 node civ.js --no-save                            # don't write anything to matches/
+node civ.js --stand-in --bots-only --art opus=golden-sun   # optional settlement art for one player (viewer only)
 ```
+
+Settlement art is optional and only changes how the viewer draws cities. `--art key=art` stores the art key for that player in the replay; for an older replay add `#art=<player key>:golden-sun` to the viewer URL (`#art=off` turns all art off). Cities with fewer than 6 people use the small Golden Sun town, 6 or more use the walled city. Unmapped players, low zoom and missing image files keep the procedural cities. See `viewer/art/PROVENANCE.md`.
 
 ### Balance report (free)
 
