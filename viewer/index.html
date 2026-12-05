@@ -311,9 +311,93 @@ function draw(now) {
   if (director && cam.hold && now > cam.hold) { cam.hold = 0; cam.tx = cam.ty = (N - 1) / 2 + .5; cam.tz = 1; }
 }
 
+// ---------- settlement art (optional, local files only) ----------
+// Explicit faction mapping: a civ uses sprites only when its replay entry names an art key from this
+// table (meta.civs[i].art, set with civ.js --art) or the viewer URL maps its civ key (#art=bot2:golden-sun).
+// Never by seat index, never a replay-supplied URL. Anything else, a failed load or low zoom keeps the
+// procedural city. Tiers pick by population: first entry whose minPop <= c.p, searched from the top.
+const FACTION_ART = {
+  'golden-sun': { tiers: [{ minPop: 1, src: 'art/settlements/sun-tier1.webp' }, { minPop: 6, src: 'art/settlements/sun-tier3.webp' }] },
+};
+const ART_MIN_TILE_PX = 14; // below this the sprite is unreadable: draw the procedural city
+const artImgs = new Map(); // src -> { ok, mips: [canvas largest..smallest] }
+let artOff = false;
+const artOverride = new Map();
+function readArtHash() {
+  artOverride.clear(); artOff = false;
+  const m = /(?:^#|&)art=([^&]*)/.exec(location.hash || '');
+  if (!m) return;
+  for (const part of decodeURIComponent(m[1]).split(',')) {
+    if (part === 'off') { artOff = true; continue; }
+    const [key, art] = part.split(':');
+    if (key && Object.hasOwn(FACTION_ART, art)) artOverride.set(key, art);
+  }
+}
+readArtHash();
+window.addEventListener('hashchange', readArtHash);
+function artFor(idx) {
+  if (artOff) return null;
+  const civ = R?.meta?.civs?.[idx]; if (!civ) return null;
+  const key = typeof civ.key === 'string' && artOverride.has(civ.key) ? artOverride.get(civ.key) : civ.art;
+  return typeof key === 'string' && Object.hasOwn(FACTION_ART, key) ? FACTION_ART[key] : null;
+}
+function artImage(src) {
+  let a = artImgs.get(src);
+  if (a) return a;
+  a = { ok: false, failed: false, mips: [] };
+  artImgs.set(src, a);
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    if (!img.naturalWidth) { a.failed = true; return; }
+    // pre-shrink by halves once so per-frame drawImage stays cheap and smooth at small sizes
+    let cur = img, w = img.naturalWidth, h = img.naturalHeight;
+    a.mips.push({ c: img, w });
+    while (w > 48) {
+      w = Math.round(w / 2); h = Math.round(h / 2);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, w, h);
+      a.mips.push({ c, w }); cur = c;
+    }
+    a.ok = true;
+  };
+  img.onerror = () => { a.failed = true; };
+  img.src = src;
+  return a;
+}
+function settlementSprite(c, s) {
+  if (s < ART_MIN_TILE_PX) return null;
+  const art = artFor(c.o); if (!art) return null;
+  const p = Number.isFinite(c.p) ? c.p : 1;
+  let tier = art.tiers[0];
+  for (const tr of art.tiers) if (p >= tr.minPop) tier = tr;
+  const a = artImage(tier.src);
+  return a.ok ? a : null;
+}
+function drawSprite(a, cx, cy, size) {
+  const need = size * dpr;
+  let m = a.mips[0];
+  for (const x of a.mips) if (x.w >= need) m = x;
+  ctx.drawImage(m.c, cx - size / 2, cy - size * .58, size, size);
+}
+
 function drawCity(c, col, s, t) {
   const [cx, cy] = toScreen(c.x + .5, c.y + .5);
   const r = s * .62;
+  const sprite = settlementSprite(c, s);
+  if (sprite) {
+    // owner colour stays readable under the art: soft disc plus a ring
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(cx + s * .08, cy + s * .24, r * 1.05, r * .5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = hexA(col, .55); ctx.beginPath(); ctx.ellipse(cx, cy + s * .14, r * 1.02, r * .58, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, s * .08); ctx.stroke();
+    const p = Math.max(1, Math.min(12, Number.isFinite(c.p) ? c.p : 1));
+    drawSprite(sprite, cx, cy, s * (1.25 + p * .025)); // grows a little with population, max ~1.55 tiles
+    if (c.w) { ctx.strokeStyle = '#d8d2c4'; ctx.lineWidth = Math.max(2, s * .1); ctx.setLineDash([s * .12, s * .06]); ctx.beginPath(); ctx.ellipse(cx, cy + s * .14, r * 1.12, r * .66, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  } else drawProceduralCity(c, col, s, cx, cy, r);
+  drawCityOverlays(c, s, t, cx, cy, r, !!sprite);
+}
+
+function drawProceduralCity(c, col, s, cx, cy, r) {
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(cx + s * .08, cy + s * .2, r, r * .55, 0, 0, 7); ctx.fill();
   ctx.fillStyle = shade(col, -.35); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
   ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r * .86, 0, 7); ctx.fill();
@@ -325,11 +409,16 @@ function drawCity(c, col, s, t) {
     ctx.fillStyle = '#efe6d2'; ctx.fillRect(hx - hw / 2, hy - hw * .3, hw, hw * .7);
     ctx.fillStyle = '#9b3d2e'; ctx.beginPath(); ctx.moveTo(hx - hw * .65, hy - hw * .25); ctx.lineTo(hx, hy - hw * .85); ctx.lineTo(hx + hw * .65, hy - hw * .25); ctx.fill();
   }
+}
+
+function drawCityOverlays(c, s, t, cx, cy, r, sprite) {
   if (c.cap) {
-    const fx = cx + r * .55, fy = cy - r * .55, wave = Math.sin(t * 4 + c.x) * s * .05;
+    const fx = cx + (sprite ? s * .66 : r * .55), fy = cy - (sprite ? s * .1 : r * .55), wave = Math.sin(t * 4 + c.x) * s * .05;
     ctx.strokeStyle = '#3a2a14'; ctx.lineWidth = Math.max(1.5, s * .05); ctx.beginPath(); ctx.moveTo(fx, fy + s * .35); ctx.lineTo(fx, fy - s * .55); ctx.stroke();
     ctx.fillStyle = R.meta.civs[c.oo].color; ctx.beginPath(); ctx.moveTo(fx, fy - s * .55); ctx.quadraticCurveTo(fx + s * .25, fy - s * .5 + wave, fx + s * .45, fy - s * .42); ctx.lineTo(fx, fy - s * .25); ctx.fill();
-    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = Math.max(2, s * .07); ctx.beginPath(); ctx.arc(cx, cy, r * .98, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = Math.max(2, s * .07); ctx.beginPath();
+    if (sprite) ctx.ellipse(cx, cy + s * .14, r * .9, r * .5, 0, 0, 7); else ctx.arc(cx, cy, r * .98, 0, 7);
+    ctx.stroke();
   }
   if (c.hp < 20) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(cx - r, cy + r + 2, r * 2, Math.max(3, s * .08)); ctx.fillStyle = '#ff5a5a'; ctx.fillRect(cx - r, cy + r + 2, r * 2 * c.hp / 20, Math.max(3, s * .08)); }
   if (s > 13) {
