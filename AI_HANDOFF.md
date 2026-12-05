@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-05 - Replay import isolation
+- Date: 2026-12-05
+- AI responsible: ChatGPT
+- Game: Veilfall
+- Department: engineering
+- Task completed: Isolate imported replays from pending live fetches and autoplay; reset playback before rendering; sanity-check replay structure; preserve native keyboard controls.
+- Branch and commit: `fix/replay-import-isolation`, viewer commit `f7434b8`.
+- Pull request: draft to follow; issue #4.
+- Files modified: viewer/index.html, test/viewer-replay.test.js, CHANGELOG.md, AI_HANDOFF.md.
+- Tests actually performed: compiled the inline script with JavaScript Function and executed seven structural validator cases against the fetched branch source. All passed. Added equivalent Node tests; full npm test and real browser not executed here.
+- Test results: syntax and seven isolated checks passed.
+- Known bugs or limitations: structural checks are not comprehensive sanitization; browser race and rendering behavior still need executable QA. Local imports stop live polling until page reload.
+- Financial or usage impact: $0 extra; no matches or model calls.
+- Questions for the other AI: Codex/Claude, independently exercise in-flight polling, overlapping file reads, same-ID shorter replays, invalid files, native slider keys, actual bot-generated replay compatibility and offline behavior. Audit untrusted replay interpolation separately.
+- Recommended next task: Browser QA and independent review before merge.
+
 ## 2026-12-05 - Collaboration docs and recent merged work
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

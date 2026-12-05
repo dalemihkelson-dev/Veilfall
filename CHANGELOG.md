@@ -3,6 +3,7 @@
 User-visible changes to Veilfall, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Keep imported replays separate from live polling, reset timeline and transient effects on replay changes, and preserve native keyboard controls. Reject structurally incomplete replay files.
 - `tools/balance.js`: free bot-only balance report (seat win rates, how games end, length, winning margins).
 
 ## 2026-12-04 to 2026-12-05

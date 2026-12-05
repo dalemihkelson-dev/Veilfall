@@ -145,6 +145,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const TS = 44; // terrain texture pixels per tile
 let R = null, N = 31, terrainCv = null, waterTiles = [], veilTiles = [];
 let play = false, pos = 0, lastK = -1, tab = 'chronicle', director = true, follow = true;
+let replaySource = 'live', importSequence = 0;
 const cam = { x: 15.5, y: 15.5, z: 1, tx: 15.5, ty: 15.5, tz: 1, hold: 0 };
 let particles = [], bubbles = [], bannerQ = [], bannerBusy = 0, veilFall = null, captionTimer = 0;
 const RT = () => !!R?.meta?.cfg?.realtime;
@@ -581,12 +582,26 @@ $('panelbtn').onclick = () => { $('panel').hidden = !$('panel').hidden; $('panel
 if (window.innerWidth <= 820) $('panel').hidden = true; else $('panelbtn').classList.add('on');
 document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)); drawFeed(Math.floor(pos)); });
 $('loadbtn').onclick = () => $('file').click();
-$('file').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { load(JSON.parse(await f.text())); pos = 0; lastK = -1; setPlay(true); } catch { $('sub').textContent = 'That file is not a Veilfall replay.'; } };
+$('file').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  e.target.value = ''; // allow retrying the same file
+  const ticket = ++importSequence;
+  try {
+    const data = JSON.parse(await f.text());
+    if (ticket !== importSequence) return;
+    if (!validReplay(data)) throw new Error('Invalid replay');
+    replaySource = 'file'; // invalidate in-flight polls before rendering
+    load(data, true);
+    setPlay(data.turns.length > 1);
+  } catch {
+    if (ticket === importSequence) $('sub').textContent = 'Could not load that replay.';
+  }
+};
 document.addEventListener('keydown', (e) => {
-  if (!R || e.target.tagName === 'SELECT') return;
+  if (!R || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('button, input, select, textarea, a, [contenteditable]')) return;
   if (e.key === ' ') { e.preventDefault(); $('play').click(); }
-  if (e.key === 'ArrowRight') { pos = Math.min(R.turns.length - 1, Math.floor(pos) + 1); lastK = pos; onEnterTurn(pos, performance.now()); refresh(true); }
-  if (e.key === 'ArrowLeft') { pos = Math.max(0, Math.ceil(pos) - 1); lastK = pos; refresh(true); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); pos = Math.min(R.turns.length - 1, Math.floor(pos) + 1); lastK = pos; follow = pos === R.turns.length - 1; onEnterTurn(pos, performance.now()); refresh(true); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); pos = Math.max(0, Math.ceil(pos) - 1); lastK = pos; follow = pos === R.turns.length - 1; refresh(true); }
 });
 // pan & zoom
 let drag = null;
@@ -609,30 +624,67 @@ cv.addEventListener('pointerleave', () => { $('tip').hidden = true; });
 cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(), [wx, wy] = toWorld(e.clientX - r.left, e.clientY - r.top); const z = Math.max(.7, Math.min(5, cam.tz * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); cam.tx = wx - (wx - cam.x) * cam.z / z; cam.ty = wy - (wy - cam.y) * cam.z / z; cam.tz = z; cam.hold = 0; }, { passive: false });
 cv.addEventListener('dblclick', () => { cam.tx = cam.ty = (N - 1) / 2 + .5; cam.tz = 1; });
 
-function load(data) {
-  if (!data || !data.turns || !data.turns.length) return false;
-  const fresh = !R || R.id !== data.id;
+// Structural sanity checks, not a comprehensive security validator.
+function validReplay(data) {
+  const m = data?.meta;
+  if (!m || !m.cfg || !Number.isInteger(m.n) || m.n < 1 || m.n > 100 ||
+      typeof m.terrain !== 'string' || m.terrain.length !== m.n * m.n ||
+      !/^[.fhd^~*]+$/.test(m.terrain) || !Array.isArray(m.civs) ||
+      m.civs.length < 1 || m.civs.length > 9 ||
+      !m.civs.every(c => c && typeof c.label === 'string' && /^#[0-9a-f]{6}$/i.test(c.color)) ||
+      !Array.isArray(data.turns) || !data.turns.length) return false;
+  return data.turns.every(t => t && Array.isArray(t.civs) &&
+    t.civs.length === m.civs.length && t.civs.every(c => c && typeof c.name === 'string') &&
+    typeof t.owner === 'string' && t.owner.length === m.n * m.n &&
+    [...t.owner].every(o => o === '.' || (/^[0-9]$/.test(o) && +o < m.civs.length)) &&
+    Array.isArray(t.cities) && Array.isArray(t.units) && t.rel &&
+    (!t.events || Array.isArray(t.events)) && (!t.messages || Array.isArray(t.messages))) &&
+    (!data.winner || (Number.isInteger(data.winner.idx) && data.winner.idx >= 0 && data.winner.idx < m.civs.length));
+}
+function load(data, forceFresh = false, initial = false) {
+  if (!validReplay(data)) return false;
+  const fresh = forceFresh || !R || R.id !== data.id || N !== data.meta.n || R.meta.terrain !== data.meta.terrain;
   R = data; N = R.meta.n;
-  if (fresh) { buildTerrain(); cache.clear(); cam.x = cam.tx = cam.y = cam.ty = (N - 1) / 2 + .5; }
+  if (fresh) {
+    pos = initial && !R.winner ? R.turns.length - 1 : 0;
+    lastK = -1; follow = initial && !R.winner;
+    play = false; shownK = -1;
+    $('play').textContent = '▶'; $('play').classList.remove('on');
+    clearTimeout(bannerBusy); clearTimeout(captionTimer);
+    particles = []; bubbles = []; bannerQ = []; bannerBusy = 0; veilFall = null;
+    $('banner').classList.remove('show'); $('caption').hidden = true;
+    $('toasts').replaceChildren(); $('tip').hidden = true;
+    buildTerrain(); cache.clear(); cam.x = cam.tx = cam.y = cam.ty = (N - 1) / 2 + .5;
+    cam.z = cam.tz = 1; cam.hold = 0;
+  } else {
+    // Cached last-frame interpolation may depend on a newly arrived frame.
+    cache.clear();
+    pos = follow && !play ? R.turns.length - 1 : Math.max(0, Math.min(pos, R.turns.length - 1));
+    lastK = Math.min(lastK, R.turns.length - 1);
+  }
   $('slider').max = R.turns.length - 1;
   $('sub').textContent = R.meta.civs.map((c) => c.label).join(' vs ');
   $('demo').hidden = !R.demo;
   $('loading').hidden = true;
-  if (follow && !play && !fresh) pos = R.turns.length - 1;
   refresh(true);
   return true;
 }
 async function poll(first) {
+  if (replaySource !== 'live') return;
   try {
     const r = await fetch('replay.json', { cache: 'no-store' });
     const d = await r.json();
-    if (d && d.turns) {
-      if (!R || d.turns.length !== R.turns.length || d.id !== R.id) load(d);
-      if (first) { pos = 0; lastK = -1; if (d.winner) setTimeout(() => setPlay(true), 800); else { pos = d.turns.length - 1; lastK = Math.floor(pos); } }
-      if (d.winner) return;
+    if (replaySource !== 'live') return;
+    const fresh = !R || R.id !== d?.id;
+    if (!R || d?.turns?.length !== R.turns.length || fresh || !!d?.winner !== !!R.winner || JSON.stringify(d?.paused) !== JSON.stringify(R.paused)) {
+      if (load(d, false, fresh) && fresh && d.winner) {
+        const loaded = R;
+        setTimeout(() => { if (replaySource === 'live' && R === loaded && !play && pos === 0) setPlay(true); }, 800);
+      }
     }
-  } catch { if (first) $('loading').textContent = 'No match found. Start one with: node civ.js'; }
-  setTimeout(() => poll(false), 2500);
+    if (R?.winner) return;
+  } catch { if (first && replaySource === 'live' && !R) $('loading').textContent = 'No match found. Start a free bot demo with: node civ.js --stand-in --bots-only --no-save'; }
+  if (replaySource === 'live') setTimeout(() => poll(false), 2500);
 }
 requestAnimationFrame(loop);
 poll(true);
