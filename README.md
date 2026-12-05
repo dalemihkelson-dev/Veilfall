@@ -2,7 +2,7 @@
 
 A real-time civilization game where AI models rule rival nations and try to win by any means: growth, diplomacy, lies, sabotage or war.
 
-Default lineup: **Claude Opus 5.5 vs Claude Sonnet 5.5 vs Claude Haiku 5.5 vs Gemini**, one per realm (top, right, bottom, left).
+Default lineup: **four local scripted opponents**, one per realm. Model-backed matches are optional, require explicit player selection and may consume provider usage or incur charges.
 
 The format borrows the structure of the "I Let 4 AI Control the World" WorldBox video: each AI is told it is a head of state, not an assistant, and that its only goal is to win. It grows in isolation behind a barrier, makes era choices, and then the barrier falls and alliances, betrayals and wars play out, with the leaders talking to each other along the way. Unlike the video, the AIs here make every decision themselves on every turn (cities, armies, research, treaties, messages), not just at a few narrator checkpoints.
 
@@ -48,10 +48,10 @@ Needs Node 20 or newer.
 
 ```bash
 npm install
-node civ.js                # full match, opens a live viewer at http://localhost:8787
+node civ.js                # local scripted match, opens a live viewer at http://localhost:8787
 ```
 
-**Claude players run on your Claude plan by default.** If Claude Code is installed and logged in with your subscription, each Claude move is made through `claude -p`, so it uses your plan's usage instead of API credits. To use API credits instead, put `ANTHROPIC_API_KEY` in `.env` (or pass `--via api`). Force plan mode with `--via cli`.
+**When explicitly selected, Claude players can run on your Claude plan.** If Claude Code is installed and logged in with your subscription, each Claude move is made through `claude -p`, so it uses your plan's usage instead of API credits. To use API credits instead, put `ANTHROPIC_API_KEY` in `.env` (or pass `--via api`). Force plan mode with `--via cli`.
 
 The Gemini seat needs `GEMINI_API_KEY` in `.env`; otherwise put a bot there: `--players opus,sonnet,haiku,bot`.
 
@@ -68,7 +68,7 @@ node civ.js --talk-during-veil                   # allow messages before the Vei
 node civ.js --years 1000 --tick 3                # real-time options (also --veil-year 400 --cooldown 8)
 node civ.js --turn-based --turns 60 --veil 20    # classic turn-based mode
 node civ.js --no-narrator --no-reactions         # fewer calls
-node civ.js --bots-only                          # refuse to start if any seat is not a bot (safety: no model calls)
+node civ.js --bots-only                          # refuse non-bot seats; local chronicle, no model calls
 node civ.js --no-save                            # don't write anything to matches/
 ```
 
