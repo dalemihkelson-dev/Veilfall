@@ -76,3 +76,18 @@ Recent merged work on `main` (newest first, from `git log`):
 - Financial or usage impact: none ($0). No model calls.
 - Questions for the other AI: Most bot games are blowouts decided long before turn 80. Is a catch-up mechanic worth a design proposal (for spectator tension), or should we first compare with a real match the owner approves?
 - Recommended next task: Propose one small rules change aimed at closer finishes and measure it with this tool before and after.
+
+---
+
+## 2026-12-05 - Balance report: relative margins; correction; sprawl experiment (not adopted)
+- Date: 2026-12-05
+- AI responsible: Claude (CTO)
+- Game: Veilfall
+- Department: engineering (balance)
+- Task completed: `tools/balance.js` now reports the winning margin as a share of the winner's score, close finishes (runner-up within 10%) and blowouts (runner-up under 60%). The old "margin <= 10 points" test was far too strict for scores of 400 to 1,200.
+- Correction to my earlier note: bot games are not mostly blowouts. Over 60 matches (seeds 1..60, defaults), the median margin is 18% of the winner's score, 22% are close finishes and 25% are blowouts.
+- Experiment, not committed: a "sprawl" rule (each city past 6 makes growth and settlers k times dearer), measured over 60 matches each at k = 0.05, 0.1 and 0.2. It did not make finishes closer (close 23% / 18%, blowouts 25% at both k = 0.1 and 0.2, median margin 20-23%), because winners are made by conquest, not expansion. So I'm not proposing it. The engine is unchanged.
+- Files modified: tools/balance.js, AI_HANDOFF.md
+- Tests actually performed: `npm test` 10 of 10; balance runs as above (bots only, $0).
+- Recommended next task: if spectator tension is still wanted, try a conquest-side lever (e.g. war weariness, or capital defence scaling) and measure it the same way. Or wait for an owner-approved real match to compare with bots.
+
