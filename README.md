@@ -72,6 +72,15 @@ node civ.js --bots-only                          # refuse to start if any seat i
 node civ.js --no-save                            # don't write anything to matches/
 ```
 
+### Balance report (free)
+
+```bash
+node tools/balance.js --matches 60               # bot-only matches, turn-based; prints seat win rates, how games end, length, margins
+node tools/balance.js --veil 20 --turns 60 --json
+```
+
+It plays seeded matches with scripted bots only (no network, no model calls), so use it to check a rules change before any real match.
+
 Every match is saved to `matches/<id>/replay.json` after each turn. The viewer (`viewer/index.html`) shows the map, scoreboard, relations, a chronicle of events, every message (private ones marked), and each AI's "thoughts" and private notes per turn. It can also load any replay file.
 
 ## Cost
