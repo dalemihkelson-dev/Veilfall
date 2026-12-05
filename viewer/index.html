@@ -327,7 +327,9 @@ function readArtHash() {
   artOverride.clear(); artOff = false;
   const m = /(?:^#|&)art=([^&]*)/.exec(location.hash || '');
   if (!m) return;
-  for (const part of decodeURIComponent(m[1]).split(',')) {
+  let spec;
+  try { spec = decodeURIComponent(m[1]); } catch { return; } // malformed %-encoding: keep replay/default mapping
+  for (const part of spec.split(',')) {
     if (part === 'off') { artOff = true; continue; }
     const [key, art] = part.split(':');
     if (key && Object.hasOwn(FACTION_ART, art)) artOverride.set(key, art);
@@ -392,9 +394,20 @@ function drawCity(c, col, s, t) {
     ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, s * .08); ctx.stroke();
     const p = Math.max(1, Math.min(12, Number.isFinite(c.p) ? c.p : 1));
     drawSprite(sprite, cx, cy, s * (1.25 + p * .025)); // grows a little with population, max ~1.55 tiles
-    if (c.w) { ctx.strokeStyle = '#d8d2c4'; ctx.lineWidth = Math.max(2, s * .1); ctx.setLineDash([s * .12, s * .06]); ctx.beginPath(); ctx.ellipse(cx, cy + s * .14, r * 1.12, r * .66, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    if (c.w) {
+      // the large sprite is drawn with walls, so real walls (c.w) get their own marker: dashed ring here plus a battlement badge in the label
+      ctx.strokeStyle = '#d8d2c4'; ctx.lineWidth = Math.max(2, s * .1); ctx.setLineDash([s * .12, s * .06]); ctx.beginPath(); ctx.ellipse(cx, cy + s * .14, r * 1.12, r * .66, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
   } else drawProceduralCity(c, col, s, cx, cy, r);
   drawCityOverlays(c, s, t, cx, cy, r, !!sprite);
+}
+
+function drawWallBadge(x, y, w) {
+  const h = w * .7, m = w / 5;
+  ctx.fillStyle = '#d8d2c4'; ctx.beginPath();
+  ctx.moveTo(x - w / 2, y + h * .45); ctx.lineTo(x - w / 2, y - h * .55);
+  for (let i = 0; i < 5; i++) { const bx = x - w / 2 + i * m; ctx.lineTo(bx, i % 2 ? y - h * .25 : y - h * .55); ctx.lineTo(bx + m, i % 2 ? y - h * .25 : y - h * .55); }
+  ctx.lineTo(x + w / 2, y + h * .45); ctx.closePath(); ctx.fill();
 }
 
 function drawProceduralCity(c, col, s, cx, cy, r) {
@@ -424,9 +437,10 @@ function drawCityOverlays(c, s, t, cx, cy, r, sprite) {
   if (s > 13) {
     const fs = Math.max(11, Math.min(17, s * .36));
     ctx.font = `700 ${fs}px Inter`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const label = `${c.n}  ${c.p}`, w = ctx.measureText(label).width + 12, ly = cy + r + fs * .95;
+    const label = `${c.n}  ${c.p}`, badge = sprite && c.w ? fs * 1.2 : 0, tw = ctx.measureText(label).width, w = tw + 12 + badge, ly = cy + r + fs * .95;
     ctx.fillStyle = 'rgba(8,12,20,.78)'; ctx.beginPath(); ctx.roundRect(cx - w / 2, ly - fs * .7, w, fs * 1.4, fs * .5); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText(label, cx, ly + 1); ctx.textBaseline = 'alphabetic';
+    if (badge) drawWallBadge(cx - w / 2 + 6 + fs * .45, ly + fs * .1, fs * .9);
+    ctx.fillStyle = '#fff'; ctx.fillText(label, cx + badge / 2, ly + 1); ctx.textBaseline = 'alphabetic';
   }
 }
 

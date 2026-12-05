@@ -56,6 +56,23 @@ test('mapping is explicit: replay art key or URL override by civ key, never seat
   assert.equal(c.artFor(0), null);
 });
 
+test('malformed %-encoding in #art never throws, at startup or on hashchange', () => {
+  for (const hash of ['#art=%', '#art=%E0%A4%A', '#x=1&art=%zz']) {
+    let a; assert.doesNotThrow(() => { a = loadArt({ civs, hash }); }, hash);
+    assert.ok(a.artFor(0), hash + ' keeps the replay mapping'); assert.equal(a.artFor(1), null);
+  }
+  const b = loadArt({ civs, hash: '#art=bot2:golden-sun' });
+  assert.ok(b.artFor(1));
+  b.env.location.hash = '#art=%E0%A4%A';
+  assert.doesNotThrow(() => b.listeners.hashchange());
+  assert.equal(b.artFor(1), null, 'bad hash clears the old override'); assert.ok(b.artFor(0));
+});
+
+test('walled sprite does not hide the real walls state', () => {
+  const overlays = script.slice(script.indexOf('function drawCityOverlays('), script.indexOf('const GLYPH'));
+  assert.match(overlays, /badge = sprite && c\.w \?/); assert.match(overlays, /if \(badge\) drawWallBadge\(/);
+});
+
 test('population picks the tier; low zoom, unmapped civs and failed loads fall back to procedural', async () => {
   const a = loadArt({ civs });
   const city = (o, p) => ({ o, p, x: 1, y: 1 });
