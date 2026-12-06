@@ -5,11 +5,12 @@
 //   node tools/balance.js                 # 40 matches, default rules
 //   node tools/balance.js --matches 100 --veil 25 --turns 80 --era1 8 --seed 1
 //   node tools/balance.js --json          # machine-readable output
+//   node tools/balance.js --war-weariness 1   # experimental rule (off by default)
 import { score, civCities } from '../src/engine.js';
 import { PRESETS, BotPlayer } from '../src/players.js';
 import { runMatch } from '../src/match.js';
 
-export async function playBotMatch({ seed, veilTurns = 25, maxTurns = 80, era1Turn = 8 }) {
+export async function playBotMatch({ seed, veilTurns = 25, maxTurns = 80, era1Turn = 8, warWeariness = 0 }) {
   const seats = ['A', 'B', 'C', 'D'].map((letter, i) => ({
     key: 'bot' + i, label: 'Bot ' + letter, model: 'heuristic', provider: 'bot', letter, color: '#999',
   }));
@@ -17,7 +18,7 @@ export async function playBotMatch({ seed, veilTurns = 25, maxTurns = 80, era1Tu
   let s;
   const firstWar = { turn: null };
   const eliminated = [];
-  await runMatch({ seed, players: seats, veilTurns, maxTurns, era1Turn }, players, {
+  await runMatch({ seed, players: seats, veilTurns, maxTurns, era1Turn, warWeariness }, players, {
     onStart: (ctx) => { s = ctx.s; },
     onFrame: () => {
       if (firstWar.turn === null && s.wars.length) firstWar.turn = s.turn;
@@ -30,7 +31,7 @@ export async function playBotMatch({ seed, veilTurns = 25, maxTurns = 80, era1Tu
   const sorted = [...scores].sort((a, b) => b - a);
   return {
     seed, winner: s.winner, kind, turns: s.turn, firstWar: firstWar.turn, eliminated,
-    scores, margin: sorted[0] - sorted[1],
+    scores, margin: sorted[0] - sorted[1], relMargin: sorted[0] ? (sorted[0] - sorted[1]) / sorted[0] : 0,
     cities: s.civs.map((c) => civCities(s, c.idx).length),
   };
 }
@@ -55,7 +56,10 @@ export function summarise(results) {
     medianTurns: median(results.map((r) => r.turns)),
     medianFirstWar: median(wars), noWarMatches: n - wars.length,
     medianMargin: median(results.map((r) => r.margin)),
-    closeFinishes: pct(results.filter((r) => r.kind === 'score at time limit' && r.margin <= 10).length, n),
+    medianRelMargin: pct(Math.round(100 * median(results.map((r) => r.relMargin))), 100),
+    // close: runner-up within 10% of the winner's score; blowout: runner-up under 60% of it
+    closeFinishes: pct(results.filter((r) => r.relMargin <= 0.10).length, n),
+    blowouts: pct(results.filter((r) => r.relMargin >= 0.40).length, n),
     medianEliminations: median(results.map((r) => r.eliminated.length)),
   };
 }
@@ -64,16 +68,16 @@ function arg(name, def) { const i = process.argv.indexOf('--' + name); return i 
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const matches = arg('matches', 40), seed0 = arg('seed', 1);
-  const cfg = { veilTurns: arg('veil', 25), maxTurns: arg('turns', 80), era1Turn: arg('era1', 8) };
+  const cfg = { veilTurns: arg('veil', 25), maxTurns: arg('turns', 80), era1Turn: arg('era1', 8), warWeariness: arg('war-weariness', 0) };
   const results = [];
   for (let i = 0; i < matches; i++) results.push(await playBotMatch({ seed: seed0 + i, ...cfg }));
   const sum = summarise(results);
   if (process.argv.includes('--json')) { console.log(JSON.stringify({ cfg, summary: sum, results }, null, 2)); }
   else {
-    console.log(`Veilfall balance report: ${matches} bot-only matches, seeds ${seed0}..${seed0 + matches - 1}, veil ${cfg.veilTurns}, turns ${cfg.maxTurns}, era1 ${cfg.era1Turn}`);
+    console.log(`Veilfall balance report: ${matches} bot-only matches, seeds ${seed0}..${seed0 + matches - 1}, veil ${cfg.veilTurns}, turns ${cfg.maxTurns}, era1 ${cfg.era1Turn}${cfg.warWeariness ? `, war weariness ${cfg.warWeariness}` : ''}`);
     console.log(`Seat wins A/B/C/D: ${sum.seatWins.join(' / ')}  (${sum.seatWinPct.join(' / ')}); seat bias ${sum.seatBias}`);
     console.log(`How games end: ${Object.entries(sum.winKinds).map(([k, v]) => `${k} ${v} (${pct(v, matches)})`).join(', ')}`);
     console.log(`Median length ${sum.medianTurns} turns; median first war turn ${sum.medianFirstWar ?? 'none'}; matches with no war ${sum.noWarMatches}`);
-    console.log(`Median winning margin ${sum.medianMargin} points; close score finishes (margin <= 10) ${sum.closeFinishes}; median eliminations ${sum.medianEliminations}`);
+    console.log(`Median winning margin ${sum.medianMargin} points (${sum.medianRelMargin} of the winner's score); close finishes (runner-up within 10%) ${sum.closeFinishes}; blowouts (runner-up under 60%) ${sum.blowouts}; median eliminations ${sum.medianEliminations}`);
   }
 }

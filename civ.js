@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // VEILFALL runner: plays a match between AI models and serves a live viewer.
 //
-//   node civ.js                                   # real-time match, years 0-1000: Opus vs Sonnet vs Haiku vs Gemini
+//   node civ.js                                   # real-time match with four local bots
 //   node civ.js --players opus,sonnet,haiku       # any 2-4 seats (top, right, bottom, left)
 //   node civ.js --players opus,bot,bot,gemini     # mix in free scripted bots
 //   node civ.js --stand-in                        # all seats played by bots (free dry run)
@@ -44,10 +44,22 @@ if (opt('via')) process.env.CIV_CLAUDE_VIA = opt('via');
 let replayPath = opt('replay', null);
 let replay = replayPath ? JSON.parse(fs.readFileSync(replayPath, 'utf8')) : null;
 
+// Optional settlement art (viewer only, no gameplay effect). Keys must match FACTION_ART in viewer/index.html.
+const ART_KEYS = ['golden-sun'];
+const ART_FILES = new Map(['art/settlements/sun-tier1.webp', 'art/settlements/sun-tier3.webp'].map((f) => ['/' + f, f]));
+
 function serve() {
   const viewer = path.join(ROOT, 'viewer', 'index.html');
   http.createServer((req, res) => {
-    if (req.url.startsWith('/replay.json')) {
+    const artFile = ART_FILES.get(req.url.split('?')[0]);
+    if (artFile) {
+      // fixed allow-list of local sprite files; anything else falls through to the viewer page
+      fs.readFile(path.join(ROOT, 'viewer', artFile), (err, buf) => {
+        if (err) { res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'max-age=3600' });
+        res.end(buf);
+      });
+    } else if (req.url.startsWith('/replay.json')) {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(JSON.stringify(replay || {}));
     } else {
@@ -80,6 +92,13 @@ else {
     if (humans.length) { console.error(`--bots-only: refusing to start, these seats are not bots: ${humans.join(', ')}. Use --players bot,bot,... or --stand-in.`); process.exit(1); }
   }
   const allBots = seats.every((st) => st.provider === 'bot');
+  // --art bot2=golden-sun,opus=golden-sun : explicit per-seat art mapping by player key (stored in the replay)
+  for (const pair of String(opt('art', '')).split(',').map((x) => x.trim()).filter(Boolean)) {
+    const [k, art] = pair.split('=').map((x) => x.trim().toLowerCase());
+    const seat = seats.find((st) => st.key === k);
+    if (!seat || !ART_KEYS.includes(art)) { console.error(`--art: "${pair}" needs a player key (${seats.map((st) => st.key).join(', ')}) and an art key (${ART_KEYS.join(', ')}).`); process.exit(1); }
+    seat.art = art;
+  }
   const players = seats.map((st, i) => (st.provider === 'bot' ? new BotPlayer(PRESETS.bot, seed + i * 31) : makePlayer(st.preset, seed + i)));
 
   const missing = [];
