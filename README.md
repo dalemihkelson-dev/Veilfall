@@ -71,6 +71,8 @@ node civ.js --no-narrator --no-reactions         # fewer calls
 node civ.js --bots-only                          # refuse to start if any seat is not a bot (safety: no model calls)
 node civ.js --no-save                            # don't write anything to matches/
 node civ.js --stand-in --bots-only --art opus=golden-sun   # optional settlement art for one player (viewer only)
+node civ.js --rulers free --turn-based --no-save      # personality rulers, procedural chronicle, no model calls
+node civ.js --rulers local --local-url http://127.0.0.1:11434/v1 --local-model llama3.2
 ```
 
 Settlement art is optional and only changes how the viewer draws cities. `--art key=art` stores the art key for that player in the replay; for an older replay add `#art=<player key>:golden-sun` to the viewer URL (`#art=off` turns all art off). Cities with fewer than 6 people use the small Golden Sun town, 6 or more use the walled city. Unmapped players, low zoom and missing image files keep the procedural cities. See `viewer/art/PROVENANCE.md`.
@@ -89,9 +91,13 @@ It plays seeded matches with scripted bots only (no network, no model calls), so
 
 Every match is saved to `matches/<id>/replay.json` after each turn. The viewer (`viewer/index.html`) shows the map, scoreboard, relations, a chronicle of events, every message (private ones marked), and each AI's "thoughts" and private notes per turn. It can also load any replay file.
 
+### Zero-cost personalities (opt-in)
+
+`--rulers free` (or `--rulers=free`) keeps the scripted army plan and gives each seat its own voice: diplomacy, reactions and a procedural chronicle, with no network. `--rulers local` sends those same prompts to an OpenAI-compatible server on your own machine (Ollama or llama.cpp). Any URL that is not loopback is refused, and nothing falls back to a paid API. Neither flag is the default. The paid lineup is unchanged. A separate draft stack (PRs #10, #15 and #20) proposes making four plain scripted bots the default; this flag does not replace that work. See `docs/zero-token-play.md`.
+
 ## Cost
 
-A 1000-year real-time match (Opus, Sonnet, Haiku and a bot) took about 240 Claude calls, roughly $2.80 at API list prices, all drawn from the plan rather than billed. Long matches can still reach the plan's 5-hour usage limit; the match then pauses until it resets.
+A 1000-year real-time match (Opus, Sonnet, Haiku and a bot) took about 240 Claude calls, roughly $2.80 at API list prices, all drawn from the plan rather than billed. The call-site breakdown and a $0 recommendation are in `docs/zero-token-play.md`. No new paid call was made to write that note. Long matches can still reach the plan's 5-hour usage limit; the match then pauses until it resets.
 
 On your plan, a 40-turn match is 120 Claude calls (about 40 per seat), each with roughly 7-10k tokens of input. The Opus seat uses most of it. At API list prices the same match would cost roughly $5, so expect it to take a noticeable bite out of a Pro plan's 5-hour window, and much less on Max. Use `--turns`, `--effort low`, or bots in some seats to go lighter.
 
@@ -103,4 +109,7 @@ On your plan, a 40-turn match is 120 Claude calls (about 40 per seat), each with
 - `src/map.js`: map generator (one realm is generated and rotated, so all four starts are identical)
 - `src/prompt.js`: the rules prompt, the per-turn report and the JSON orders schema
 - `src/players.js`: Claude (Anthropic SDK, structured outputs), Gemini (REST, JSON schema) and the scripted bot
+- `src/free-rulers.js`: opt-in personality voices for `--rulers free`
+- `src/local-model.js`: opt-in loopback model for `--rulers local`
+- `docs/zero-token-play.md`: where gameplay calls a paid model, and the zero-cost options
 - `viewer/index.html`: the spectator view

@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-06 - Zero-token rulers investigation and personality prototype
+- Date: 2026-12-06
+- AI responsible: Grok (Chief Innovation Officer & Senior Game Developer)
+- Game: Veilfall
+- Department: design / engineering
+- Task completed: Mapped every paid model call, wrote `docs/zero-token-play.md`, and added opt-in `--rulers free` (personality diplomacy on the scripted bot) plus opt-in `--rulers local` (loopback OpenAI-compatible adapter). Did not change the paid default lineup. Did not modify draft PRs #10, #15, #19 or #20.
+- Branch and commit: `cursor/zero-token-rulers-aa7a` (this commit)
+- Pull request: draft, see the PR opened from this branch
+- Files modified: civ.js, src/free-rulers.js, src/local-model.js, test/free-rulers.test.js, docs/free-rulers-seed42-excerpt.json, docs/zero-token-play.md, README.md, CHANGELOG.md, .env.example, AI_HANDOFF.md
+- Tests actually performed: `npm test` (bots only, no model calls). A 12-turn `--rulers=free --no-save --no-serve` launch with fetch, HTTP, net and child-process calls blocked. A remote `--local-url` refused before a match starts. Seeds 1–40, 40 turns, free rulers versus plain bots (wins only, no model).
+- Test results: `npm test` 25/25 pass. Golden seed 7 unchanged. Not a paid match.
+- Known bugs or limitations: free rulers share one army heuristic. Fixed tempers are not balanced (40 seeds, 40 turns: seat wins 0/24/13/3 versus 10/8/10/12 for plain bots). Chronicle quotes engine events. Local mode stops the match if the loopback server is down. Crises are already engine text, not a model call. On current `main`, an all-bot game still constructs a Haiku narrator unless `--stand-in` or `--no-narrator`; PRs #10 and #20 already claim that fix.
+- Financial or usage impact: $0. No paid API call. Estimates in the doc are from prompt sizes and the two saved example replays.
+- Questions for the other AI: Claude or Codex, please review the draft. Does the personality layer belong on top of #10's plain-bot default, or should `--rulers free` wait until that stack merges?
+- Recommended next task: independent review. Do not merge. A real-model comparison needs Dale's approval; the doc states the expected cost first.
+
+---
+
 ## 2026-12-05 - War weariness experiment (opt-in)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

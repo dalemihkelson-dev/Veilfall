@@ -3,6 +3,8 @@
 User-visible changes to Veilfall, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Opt-in `--rulers free`: scripted orders with four personality voices for diplomacy, reactions and a procedural chronicle. No model calls. The paid default lineup is unchanged.
+- Opt-in `--rulers local`: OpenAI-compatible loopback adapter (Ollama or llama.cpp). Remote URLs are refused. No new dependency, and no fallback to a paid API.
 - Experimental war weariness rule (`warWeariness`, off by default; `tools/balance.js --war-weariness k`). Default matches and replays unchanged.
 - Optional Golden Sun settlement art in the viewer: two population tiers, explicit per-player mapping (`--art`, or `#art=` for old replays), procedural cities kept as the fallback.
 - Keep imported replays separate from live polling, reset timeline and transient effects on replay changes, and preserve native keyboard controls. Reject structurally incomplete replay files.
