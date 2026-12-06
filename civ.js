@@ -221,6 +221,14 @@ else {
   replay.narratorUsage = narrator ? { ...narrator.usage } : null;
   save();
   console.log(`\n\n${s.civs[s.winner].name} (${s.civs[s.winner].label}) wins: ${s.winReason}.`);
+  const standings = s.civs.map(civ => ({ civ, points: score(s, civ.idx) }));
+  standings.sort((a, b) => Number(b.civ.idx === s.winner) - Number(a.civ.idx === s.winner)
+    || Number(b.civ.alive) - Number(a.civ.alive) || b.points - a.points);
+  console.log('Final standings');
+  for (const { civ, points } of standings) {
+    const outcome = civ.idx === s.winner ? 'Winner' : civ.alive ? 'Survived' : 'Eliminated';
+    console.log(`  [${civ.letter}] ${civ.name} (${civ.label}) — ${points} points — ${outcome}`);
+  }
   console.log(noSave ? 'Replay not saved (--no-save).' : `Replay saved to ${replayPath}`);
   const usage = players.map((p, i) => `${seats[i]?.label || 'Narrator (Haiku)'}: ${p.usage.calls} calls, ${p.usage.input} in / ${p.usage.output} out tokens${p.usage.equivUsd ? ` (about $${p.usage.equivUsd.toFixed(2)} at API list prices, drawn from your plan)` : ''}${p.usage.failures ? `, ${p.usage.failures} failed turns` : ''}`);
   console.log(usage.join('\n'));

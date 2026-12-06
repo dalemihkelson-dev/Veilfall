@@ -53,7 +53,9 @@ node civ.js                # local scripted match, opens a live viewer at http:/
 
 **When explicitly selected, Claude players can run on your Claude plan.** If Claude Code is installed and logged in with your subscription, each Claude move is made through `claude -p`, so it uses your plan's usage instead of API credits. To use API credits instead, put `ANTHROPIC_API_KEY` in `.env` (or pass `--via api`). Force plan mode with `--via cli`.
 
-The Gemini seat needs `GEMINI_API_KEY` in `.env`; otherwise put a bot there: `--players opus,sonnet,haiku,bot`.
+When you explicitly select Gemini, set `GEMINI_API_KEY` in `.env`. To fill that seat with a scripted bot instead, use `--players opus,sonnet,haiku,bot`.
+
+After the match, the terminal lists each realm’s score and outcome. The winner appears first, followed by survivors and eliminated realms. Local matches also produce a chronicle summarizing events and the leading realm.
 
 Options:
 
