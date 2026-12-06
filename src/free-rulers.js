@@ -2,7 +2,7 @@
 // Orders still come from the scripted bot. This file only replaces the voice
 // (name, motto, doctrine bias, temper, diplomacy lines, reactions, chronicle).
 // No network, no model, no new dependency.
-import { doctrineOffer, score } from './engine.js';
+import { doctrineOffer, relation, score } from './engine.js';
 import { BotPlayer, PRESETS } from './players.js';
 
 export const PERSONALITIES = [
@@ -15,9 +15,12 @@ export const PERSONALITIES = [
     name: 'The Ember Dominion',
     motto: 'Ash before surrender',
     origin: 'orcs',
-    doctrine1: 'strength',
+    doctrine1: 'growth',
     doctrine2: 'conquest',
-    aggression: 0.85,
+    aggression: 0.33,
+    sated: true,
+    leadRatio: 1,
+    earlyTaxUntil: 20,
     token: 'ash',
   },
   {
@@ -29,9 +32,9 @@ export const PERSONALITIES = [
     name: 'The Violet Concord',
     motto: 'Many voices, one blade',
     origin: 'elves',
-    doctrine1: 'growth',
+    doctrine1: 'strength',
     doctrine2: 'diplomacy',
-    aggression: 0.35,
+    aggression: 0.52,
     token: 'council',
   },
   {
@@ -43,9 +46,10 @@ export const PERSONALITIES = [
     name: 'The Tidebound Realm',
     motto: 'The tide always returns',
     origin: 'humans',
-    doctrine1: 'knowledge',
+    doctrine1: 'strength',
     doctrine2: 'subterfuge',
-    aggression: 0.55,
+    aggression: 0.48,
+    leadBump: 0.22,
     token: 'tide',
   },
   {
@@ -59,7 +63,7 @@ export const PERSONALITIES = [
     origin: 'dwarves',
     doctrine1: 'growth',
     doctrine2: 'diplomacy',
-    aggression: 0.25,
+    aggression: 0.4,
     token: 'ledger',
   },
 ];
@@ -193,6 +197,38 @@ export function reactionLine(personality, prompt) {
   return pick(REACT[personality.id][kind], `${personality.id}|react|${kind}|${text}`);
 }
 
+const PROMISE = /peace|alliance|\bally\b/i;
+
+// A rival who promised peace or an alliance in a message, then declared war on us,
+// is not offered that deal again. The check reads message text. It does not touch the bot's rng.
+export function grudgesFromMessages(s, me) {
+  const burned = new Set();
+  const meName = s.civs[me].name;
+  for (const e of s.events) {
+    if (e.type !== 'war' || !e.civs?.includes(me) || !e.text.includes(meName)) continue;
+    const declarer = s.civs.find((c) => c.idx !== me && (e.text.startsWith(c.name) || e.text.startsWith(`BETRAYAL! ${c.name}`)));
+    if (!declarer) continue;
+    const promised = s.messages.some((m) => m.from === declarer.idx && (m.to === me || m.to === 'all') && (e.turn == null || m.turn <= e.turn) && PROMISE.test(m.text));
+    if (promised) burned.add(declarer.idx);
+  }
+  return burned;
+}
+
+function temperFor(personality, s, me) {
+  let agg = personality.aggression;
+  if (s.turn > s.cfg.veilTurns) {
+    const mine = score(s, me);
+    const rivals = s.civs.filter((c) => c.alive && c.idx !== me);
+    const best = rivals.reduce((hi, c) => Math.max(hi, score(s, c.idx)), 0);
+    if (personality.leadBump && mine > best) agg += personality.leadBump;
+    // A conqueror who is already clearly ahead stops picking new wars. A council that is ahead does the opposite.
+    const leadRatio = personality.leadRatio ?? 1.15;
+    if (personality.leadCap != null && best > 0 && mine > best * leadRatio) agg = Math.min(agg, personality.leadCap);
+    if (personality.trailCap != null && best > mine * 1.25) agg = Math.min(agg, personality.trailCap);
+  }
+  return Math.max(0.05, Math.min(0.9, agg));
+}
+
 export class FreeRuler extends BotPlayer {
   constructor(personality, seed = 1) {
     super(PRESETS.bot, seed);
@@ -202,9 +238,33 @@ export class FreeRuler extends BotPlayer {
   }
 
   decide(system, view, s, me) {
+    const p = this.personality;
+    this.aggression = temperFor(p, s, me);
     const orders = super.decide(system, view, s, me);
     const civ = s.civs[me];
-    const p = this.personality;
+    const atWarNow = s.civs.some((c) => c.idx !== me && c.alive && relation(s, me, c.idx) === 'war');
+    if (p.earlyTaxUntil && s.turn <= p.earlyTaxUntil && !atWarNow) orders.policy = civ.policy === 'high_tax' ? '' : 'high_tax';
+    if (p.sated && s.turn > s.cfg.veilTurns) {
+      const mine = score(s, me);
+      const bestOther = s.civs.filter((c) => c.alive && c.idx !== me).reduce((hi, c) => Math.max(hi, score(s, c.idx)), 0);
+      if (bestOther > 0 && mine > bestOther * (p.leadRatio ?? 1.1)) {
+        orders.diplomacy = (orders.diplomacy || []).filter((d) => d.action !== 'declare_war');
+        for (const other of s.civs) {
+          if (other.idx === me || !other.alive || relation(s, me, other.idx) !== 'war') continue;
+          if (!(orders.diplomacy || []).some((d) => d.action === 'propose_peace' && d.target === other.key)) {
+            orders.diplomacy.push({ action: 'propose_peace', target: other.key });
+          }
+        }
+      }
+    }
+    const burned = grudgesFromMessages(s, me);
+    if (burned.size) {
+      orders.diplomacy = (orders.diplomacy || []).filter((d) => {
+        if (d.action !== 'propose_peace' && d.action !== 'propose_alliance') return true;
+        const who = s.civs.find((c) => c.key === d.target);
+        return !(who && burned.has(who.idx));
+      });
+    }
     if (!civ.named) {
       orders.civ_name = p.name;
       orders.motto = p.motto;

@@ -2,6 +2,8 @@
 
 Investigation of every place a Veilfall match calls a paid model, and a design for normal play that does not require one. No paid API call was made for this note. Figures below are labeled **measured**, **observed** (already stored in a saved replay), or **estimate**.
 
+Dale's decision on 6 Dec 2026: Veilfall must cost nothing in normal play, and there will be no paid real-model comparison. A player may still opt in with their own API key or a local model. Tests, CI, and balance runs must not call a paid or remote model. `npm test` preloads `tools/test-support/no-model-calls.cjs`, which throws if a test reaches fetch, HTTP, a socket, or the `claude` program.
+
 ## Relation to open work
 
 Read on 2026-12-06, before this branch:
@@ -22,9 +24,9 @@ Normal play should cost $0 and still present four rivals with their own names, m
 1. Adopt the plain-bot default from #10 / #20 once that stack is reviewed. That is the change that makes `node civ.js` itself free. This branch does not do it a second time.
 2. Use `--rulers free` when the spectator should hear four voices. Orders stay the scripted bot. Temper, people and doctrine are fixed per voice. Diplomacy, reactions and the chronicle are templates filled from the real game state.
 3. Use `--rulers local` when a machine is already running Ollama or llama.cpp. Same prompts as a paid ruler, sent only to `127.0.0.1`, `localhost`, or `::1`. No new package. No fallback to Anthropic or Gemini.
-4. Keep today's paid lineup, and bring-your-own-key, as an explicit opt-in: `--players opus,sonnet,haiku,gemini`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `--via api` or `--via cli`. That path is unchanged.
+4. Keep bring-your-own-key and the local model as an explicit opt-in for a player who wants them: `--players opus,sonnet,haiku,gemini`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `--via api` or `--via cli`, or `--rulers local`. That path stays. Nothing in the test suite or the balance runs uses it.
 
-The thing that would be lost, and how to measure it, is in the last sections.
+The temper balance, and what free rulers still cannot do, is in the last sections.
 
 ## Where gameplay calls a model
 
@@ -124,7 +126,7 @@ Narrator tokens in that file: 19,268 input and 2,504 output across 10 calls.
 
 ## What was built here
 
-- `node civ.js --rulers free` or `--rulers=free`. Four seats: Ember Queen (orcs, strength, conquest), Concord Speaker (elves, growth, diplomacy), Tide Speaker (humans, knowledge, subterfuge), Compact Warden (dwarves, growth, diplomacy). Aggressions 0.85, 0.35, 0.55, 0.25. Procedural chronicle. Personality reactions. Usage stays at 0 tokens.
+- `node civ.js --rulers free` or `--rulers=free`. Four seats, still distinct: Ember (orcs, growth, conquest; heavy tax early, peace once ahead), Concord (elves, strength, diplomacy), Tide (humans, strength, subterfuge; harder when ahead), Compact (dwarves, growth, diplomacy). Procedural chronicle. Personality reactions. A broken promise is remembered. Usage stays at 0 tokens.
 - `node civ.js --rulers local`, with `--local-url` / `VEILFALL_LOCAL_URL` (default `http://127.0.0.1:11434/v1`) and `--local-model` / `VEILFALL_LOCAL_MODEL`. If the server is down or returns an error, the match stops. It does not call a paid model instead.
 - Passing `--players` with either flag only sets the seat count (2 to 4). It does not start Opus or Gemini.
 - A seeded excerpt: `docs/free-rulers-seed42-excerpt.json` (seed 42, 36 turns, Veil on turn 26). It is a transcript, not a viewer replay, so it does not sit in `examples/`. Opening lines:
@@ -134,33 +136,51 @@ Narrator tokens in that file: 19,268 input and 2,504 output across 10 calls.
   - Tide: "The tide is in. We have watched you from the deep, and the deep remembers."
   - Compact: "The Compact opens its ledger. Neighbours, order is cheaper than war. For now."
 
-  Later the Compact offers the Concord a contract, the Ember asks the Concord to "put the leader to the torch", and the chronicle records the alliance the engine actually formed.
+  Later the Compact offers the Concord "an alliance is a contract in the ledger", the Ember tells the Concord "you were warned", and the chronicle records the alliance the engine actually formed. The Tide's reaction, "You lied to the tide", is the broken-promise voice.
 
 ## What is lost, and how to measure it
 
-Against a paid ruler, free mode loses the part that reads. `BotPlayer.decide` never reads the turn report, the notes it wrote, or the text of a message. A lie, a bribe or a promise cannot change its mind. The four voices share one city and army heuristic. The fixed tempers are not a tuned faction set.
+Free rulers still share the scripted city and army plan. What changed is the temper on top of it: people, doctrines, how readily they fight, an early heavy tax for Ember, and one reading of diplomacy text.
 
-A free check of that bias, seeds 1–40, veil 25, 40 turns, no model calls:
+A rival who sent a message promising peace or an alliance (`peace`, `alliance`, or `ally`) and later declared war is not offered peace or an alliance again. A threat with no promise does not count. Plain bots do not do this. There is still no reading of the map, the notes, or a bribe.
 
-| | Seat wins (0 / 1 / 2 / 3) | War events | Treaties | Messages |
-|---|---|---:|---:|---:|
-| Plain bots | 10 / 8 / 10 / 12 | 103 | 135 | 554 |
-| Free rulers | 0 / 24 / 13 / 3 | 76 | 123 | 577 |
+### Before, untuned, seeds 1–40, veil 25, era 1 at turn 8
 
-Seat 0 is the warlike Ember voice. It won none of these short matches. The diplomatic Concord voice won 24. **Measured, bots only.** Do not treat this as a quality score against Claude or Gemini. It does say the temper constants need a balance pass before anyone makes them the default.
+Seat order is Ember, Concord, Tide, Compact. Chi-square above 7.81 means the split is unlikely if the four seats were equal (5% line, 3 degrees of freedom). **Measured, scripted rulers only.**
 
-What a fair comparison to LLM rulers would take, and which this branch did not do:
+| Length | Wins | Percent | Chi-square |
+|---|---|---|---:|
+| 40 turns | 0 / 24 / 13 / 3 | 0 / 60 / 33 / 8 | 35.4 |
+| 80 turns | 2 / 26 / 6 / 6 | 5 / 65 / 15 / 15 | 35.2 |
 
-- Same seeds, same turn limit, free rulers against one approved real match. Cost for a 40-turn three-Claude match is the **observed $3.92** above; an 80-turn one is the **estimate near $8** before Gemini. That spend needs Dale's approval.
-- A spectator read, which is free: twenty diplomacy lines, blind, scored for "I can tell these four apart" and "this sounds like a ruler who wants to win". The excerpt is the first sample.
-- Strategy metrics that do not need a model: war timing, betrayal, treaty rate, via `tools/balance.js` once free rulers can be selected there. Not wired in this branch, so the 40-seed table above is the stand-in.
+Ember won none of the short games. Concord won most of both lengths.
 
-Local models get back some of the reading, and they still will not match Opus on a long bluff. Measure that the same way, on a machine that already has the model, still at $0.
+### After, seeds 1–200, same veil and era
+
+| Length | Wins | Percent | Chi-square | In 15–35% each? | Significant at 5%? |
+|---|---|---|---|---|---|
+| 40 turns | 15 / 23 / 144 / 18 | 7.5 / 11.5 / 72 / 9 | 236.28 | no | yes |
+| 80 turns | 56 / 53 / 43 / 48 | 28 / 26.5 / 21.5 / 24 | 1.96 | yes | no |
+
+The 80-turn result is the one that meets the target. The 40-turn result does not. With the Veil up through turn 25, a 40-turn game has about 15 turns of open war. The human Tide seat (strength, subterfuge, and a harder temper when it is already ahead) wins 144 of those 200 short games on economy. Making that seat fight earlier cut the short-game share and then made it lose the 80-turn games. Both lengths did not land inside the band together. This is the set that balances the default 80-turn match. It is not a claim about 40-turn games.
+
+The tempers, still distinct:
+
+| Voice | People | Doctrines | Temper |
+|---|---|---|---|
+| Ember | orcs | growth, then conquest | Heavy taxes through turn 20. Once ahead after the Veil, offers peace instead of a new war. |
+| Concord | elves | strength, then diplomacy | Aggression 0.52. The council that still signs treaties. |
+| Tide | humans | strength, then subterfuge | Aggression 0.48, plus 0.22 when this seat has the high score. Spies, and presses when ahead. |
+| Compact | dwarves | growth, then diplomacy | Aggression 0.40. The patient ledger. |
+
+Plain bots and the paid default lineup are unchanged. Golden seed 7 is the plain-bot digest and was not regenerated.
+
+A spectator check that does not spend anything: the seeded lines in `docs/free-rulers-seed42-excerpt.json`. Local models, if a player turns them on, read the real report. That is still opt-in, still loopback-only, and not part of `npm test`.
 
 ## Next steps
 
 - Independent review of this draft. Do not merge it on the author's say-so.
-- Let #10 / #15 / #20 land, or not, on their own review. If they land, `--rulers free` still adds the voices on top of a free default. If they do not, `--rulers free` is the zero-cost command on current `main`.
-- A balance pass on the four tempers before any default change.
-- A real-model comparison only after Dale agrees to the cost above.
-- War weariness stays in #19. Free rulers do not read it, same as today's bots.
+- Let #10 / #15 / #20 land, or not, on their own review. This branch does not change the default lineup.
+- The 40-turn miss is real. A follow-up could give the short game a lower Veil, or a Tide temper that spends an early lead without dying by turn 80. Not done here.
+- War weariness stays in #19. Free rulers do not read it.
+- No paid comparison. Do not schedule one.

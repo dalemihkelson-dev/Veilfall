@@ -3,7 +3,7 @@
   "turns": 36,
   "veil": 25,
   "era1": 8,
-  "note": "Seeded excerpt from --rulers free. Orders are the scripted bot with a fixed temper and doctrine per voice. Diplomacy, reactions and the chronicle are procedural. No model call and no network.",
+  "note": "Seeded excerpt from --rulers free after the temper pass. Scripted orders, personality diplomacy, broken promises remembered. No model call and no network.",
   "realms": [
     {
       "voice": "ember",
@@ -12,7 +12,7 @@
       "motto": "Ash before surrender",
       "origin": "orcs",
       "doctrines": {
-        "1": "strength",
+        "1": "growth",
         "2": "conquest"
       }
     },
@@ -23,7 +23,7 @@
       "motto": "Many voices, one blade",
       "origin": "elves",
       "doctrines": {
-        "1": "growth",
+        "1": "strength",
         "2": "diplomacy"
       }
     },
@@ -34,7 +34,7 @@
       "motto": "The tide always returns",
       "origin": "humans",
       "doctrines": {
-        "1": "knowledge",
+        "1": "strength",
         "2": "subterfuge"
       }
     },
@@ -82,60 +82,72 @@
       "text": "The Violet Concord, an alliance is a contract in the ledger. We will keep it until it stops paying."
     },
     {
-      "turn": 29,
-      "from": "The Ember Dominion",
-      "to": "The Violet Concord",
-      "text": "The Violet Concord, stand with the Ember Dominion. Together we put the leader to the torch."
+      "turn": 27,
+      "from": "The Azure Compact",
+      "to": "The Ember Dominion",
+      "text": "The Ember Dominion, an alliance is a contract in the ledger. We will keep it until it stops paying."
+    },
+    {
+      "turn": 30,
+      "from": "The Violet Concord",
+      "to": "The Tidebound Realm",
+      "text": "The Tidebound Realm, the council has counted your cities. The number does not comfort you."
     },
     {
       "turn": 31,
-      "from": "The Azure Compact",
-      "to": "The Tidebound Realm",
-      "text": "The Tidebound Realm, an alliance is a contract in the ledger. We will keep it until it stops paying."
-    },
-    {
-      "turn": 34,
       "from": "The Ember Dominion",
-      "to": "The Tidebound Realm",
-      "text": "The Tidebound Realm, stand with the Ember Dominion. Together we put the leader to the torch."
+      "to": "The Violet Concord",
+      "text": "The Violet Concord, you were warned. The Ember Dominion marches, and we do not march home empty."
     },
     {
-      "turn": 34,
-      "from": "The Violet Concord",
-      "to": "The Ember Dominion",
-      "text": "The Ember Dominion, the council has counted your cities. The number does not comfort you."
+      "turn": 32,
+      "from": "The Tidebound Realm",
+      "to": "The Azure Compact",
+      "text": "The Azure Compact, every debt comes back with the tide. Yours is coming in."
     },
     {
-      "turn": 34,
+      "turn": 36,
       "from": "The Tidebound Realm",
       "to": "The Ember Dominion",
-      "text": "The Ember Dominion, every debt comes back with the tide. Yours is coming in."
+      "text": "The Ember Dominion, the tide turns to war. We will be on your shore before you finish counting ships."
     }
   ],
   "reactions": [
     {
-      "turn": 29,
+      "turn": 27,
       "from": "The Violet Concord",
       "event": "The Violet Concord and The Azure Compact formed an ALLIANCE.",
       "text": "The Concord will remember who stood in council, and who flinched."
     },
     {
-      "turn": 29,
+      "turn": 27,
       "from": "The Azure Compact",
       "event": "The Violet Concord and The Azure Compact formed an ALLIANCE.",
       "text": "The ledger records this. Nothing the heavens do is off the books."
     },
     {
+      "turn": 31,
+      "from": "The Ember Dominion",
+      "event": "The Ember Dominion declared WAR on The Violet Concord!",
+      "text": "Oaths burn. Ash does not. Steel answers the traitor."
+    },
+    {
+      "turn": 31,
+      "from": "The Violet Concord",
+      "event": "The Ember Dominion declared WAR on The Violet Concord!",
+      "text": "You broke the council table. The blade was always the other side of the bargain."
+    },
+    {
       "turn": 36,
       "from": "The Tidebound Realm",
-      "event": "The Tidebound Realm and The Ember Dominion formed an ALLIANCE.",
-      "text": "Currents shift. The tide does not apologise."
+      "event": "The Tidebound Realm declared WAR on The Ember Dominion!",
+      "text": "You lied to the tide. The tide keeps that debt."
     },
     {
       "turn": 36,
       "from": "The Ember Dominion",
-      "event": "The Tidebound Realm and The Ember Dominion formed an ALLIANCE.",
-      "text": "The heavens can throw what they like. The throne is still hot, and so is the ash."
+      "event": "The Tidebound Realm declared WAR on The Ember Dominion!",
+      "text": "Oaths burn. Ash does not. Steel answers the traitor."
     }
   ],
   "thoughts": [
@@ -192,7 +204,7 @@
     {
       "turn": 36,
       "realm": "The Tidebound Realm",
-      "text": "Channels are open. We listen for the debt that will pull someone under."
+      "text": "The tide runs toward The Ember Dominion. We do not row against it."
     },
     {
       "turn": 36,
@@ -204,7 +216,7 @@
     {
       "from": 0,
       "to": 10,
-      "text": "From turn 0 to turn 10: a quiet age of building. The Tidebound Realm leads. The Ember Dominion embraced the doctrine of STRENGTH. The Violet Concord embraced the doctrine of GROWTH."
+      "text": "From turn 0 to turn 10: a quiet age of building. The Ember Dominion leads. The Ember Dominion embraced the doctrine of GROWTH. The Violet Concord embraced the doctrine of STRENGTH."
     },
     {
       "from": 10,
@@ -214,12 +226,12 @@
     {
       "from": 20,
       "to": 26,
-      "text": "From turn 20 to turn 26: a quiet age of building. The Tidebound Realm leads. The Ember Dominion embraced the doctrine of CONQUEST. The Violet Concord embraced the doctrine of DIPLOMACY."
+      "text": "From turn 20 to turn 26: 1 disaster. The Tidebound Realm leads. DROUGHT struck the lands of The Azure Compact: granaries emptied and the larger cities shrank. The Ember Dominion embraced the doctrine of CONQUEST."
     },
     {
       "from": 26,
       "to": 36,
-      "text": "From turn 26 to turn 36: 2 treaties. The Tidebound Realm leads. The Violet Concord and The Azure Compact formed an ALLIANCE. The Tidebound Realm caught spies from The Azure Compact trying to steal its technology!"
+      "text": "From turn 26 to turn 36: 2 declarations of war, 1 treaty. The Tidebound Realm leads. The Violet Concord and The Azure Compact formed an ALLIANCE. The Tidebound Realm caught saboteurs sent by The Violet Concord!"
     }
   ]
 }

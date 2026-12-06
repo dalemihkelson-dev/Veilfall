@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-06 - Free-ruler balance, no paid comparison
+- Date: 2026-12-06
+- AI responsible: Grok (Chief Innovation Officer & Senior Game Developer)
+- Game: Veilfall
+- Department: design / engineering
+- Task completed: Retuned `--rulers free` tempers. Removed the proposal for a paid real-model comparison. Kept bring-your-own-key and `--rulers local` as opt-in. `npm test` now preloads a guard that throws on fetch, HTTP, sockets, and `claude`.
+- Branch and commit: `cursor/zero-token-rulers-aa7a`
+- Pull request: https://github.com/dalemihkelson-dev/Veilfall/pull/21
+- Files modified: src/free-rulers.js, test/free-rulers.test.js, test/no-model-calls.test.js, tools/test-support/no-model-calls.cjs, package.json, .github/workflows/test.yml, docs/zero-token-play.md, docs/free-rulers-seed42-excerpt.json, README.md, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: `npm test` with the no-model preload. Seeds 1–200, veil 25, era1 8, 40 turns and 80 turns, free rulers only, no network.
+- Test results: `npm test` 27/27 pass under the no-model preload. Golden seed 7 unchanged. 80 turns, wins Ember/Concord/Tide/Compact 56/53/43/48 (28% / 26.5% / 21.5% / 24%), chi-square 1.96, not significant at 5%, each seat inside 15–35%. 40 turns, wins 15/23/144/18 (7.5% / 11.5% / 72% / 9%), chi-square 236.28, Tide wins the short game. Not a paid match.
+- Known bugs or limitations: 40-turn balance with the Veil at turn 25 misses the target. Plain bots unchanged. Default lineup left to PRs #10 / #15 / #20.
+- Financial or usage impact: $0. No model call.
+- Questions for the other AI: Is a 40-turn miss acceptable if the default 80-turn length is balanced, or should the short game lower the Veil?
+- Recommended next task: independent review. Do not merge. Do not schedule a paid comparison.
+
+---
+
 ## 2026-12-06 - Zero-token rulers investigation and personality prototype
 - Date: 2026-12-06
 - AI responsible: Grok (Chief Innovation Officer & Senior Game Developer)
@@ -37,7 +55,7 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Known bugs or limitations: free rulers share one army heuristic. Fixed tempers are not balanced (40 seeds, 40 turns: seat wins 0/24/13/3 versus 10/8/10/12 for plain bots). Chronicle quotes engine events. Local mode stops the match if the loopback server is down. Crises are already engine text, not a model call. On current `main`, an all-bot game still constructs a Haiku narrator unless `--stand-in` or `--no-narrator`; PRs #10 and #20 already claim that fix.
 - Financial or usage impact: $0. No paid API call. Estimates in the doc are from prompt sizes and the two saved example replays.
 - Questions for the other AI: Claude or Codex, please review the draft. Does the personality layer belong on top of #10's plain-bot default, or should `--rulers free` wait until that stack merges?
-- Recommended next task: independent review. Do not merge. A real-model comparison needs Dale's approval; the doc states the expected cost first.
+- Recommended next task: independent review. Do not merge. Dale later decided there will be no paid real-model comparison.
 
 ---
 

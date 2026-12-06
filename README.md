@@ -93,7 +93,7 @@ Every match is saved to `matches/<id>/replay.json` after each turn. The viewer (
 
 ### Zero-cost personalities (opt-in)
 
-`--rulers free` (or `--rulers=free`) keeps the scripted army plan and gives each seat its own voice: diplomacy, reactions and a procedural chronicle, with no network. `--rulers local` sends those same prompts to an OpenAI-compatible server on your own machine (Ollama or llama.cpp). Any URL that is not loopback is refused, and nothing falls back to a paid API. Neither flag is the default. The paid lineup is unchanged. A separate draft stack (PRs #10, #15 and #20) proposes making four plain scripted bots the default; this flag does not replace that work. See `docs/zero-token-play.md`.
+`--rulers free` (or `--rulers=free`) keeps the scripted army plan and gives each seat its own voice: diplomacy, reactions and a procedural chronicle, with no network. A seat that promised peace or an alliance and then declared war is not offered that deal again. `--rulers local` sends those same prompts to an OpenAI-compatible server on your own machine (Ollama or llama.cpp). Any URL that is not loopback is refused, and nothing falls back to a paid API. Bring-your-own-key stays available when you explicitly pick those seats. Neither flag is the default. `npm test` blocks paid and remote model calls. A separate draft stack (PRs #10, #15 and #20) proposes making four plain scripted bots the default; this flag does not replace that work. See `docs/zero-token-play.md`.
 
 ## Cost
 

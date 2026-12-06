@@ -10,7 +10,7 @@ import { score } from '../src/engine.js';
 import { runMatch } from '../src/match.js';
 import { reactionPrompt } from '../src/prompt.js';
 import {
-  PERSONALITIES, FreeRuler, seatForPersonality, writeChronicle, reactionLine,
+  PERSONALITIES, FreeRuler, seatForPersonality, writeChronicle, reactionLine, grudgesFromMessages,
 } from '../src/free-rulers.js';
 import { LocalModelPlayer, assertLoopback } from '../src/local-model.js';
 
@@ -93,6 +93,21 @@ test('free rulers are deterministic and speak in four different voices', async (
   for (const line of a.reactions) assert.match(line.text, MARK[PERSONALITIES.find((p) => p.name === line.from).id]);
   assert.ok(a.chronicles.some((c) => /From turn /.test(c)));
   assert.ok(a.thoughts.every((th) => th.text.length > 0));
+});
+
+test('a promise in a message, then a war declaration, burns trust', () => {
+  const s = {
+    civs: [
+      { idx: 0, name: 'The Ember Dominion' },
+      { idx: 1, name: 'The Violet Concord' },
+      { idx: 2, name: 'The Tidebound Realm' },
+    ],
+    events: [{ type: 'war', civs: [1, 0], text: 'The Violet Concord declared WAR on The Ember Dominion!' }],
+    messages: [{ from: 1, to: 0, turn: 4, text: 'The Ember Dominion, the council prefers a treaty to a grave. Peace, if you will sign it.' }],
+  };
+  assert.equal(grudgesFromMessages(s, 0).has(1), true);
+  s.messages[0].text = 'The Ember Dominion, the council has counted your cities. The number does not comfort you.';
+  assert.equal(grudgesFromMessages(s, 0).has(1), false);
 });
 
 test('a different seed changes the free match, and the chronicle does not invent a war', async () => {
