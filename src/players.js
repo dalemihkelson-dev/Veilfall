@@ -6,6 +6,7 @@ import { ORDERS_SCHEMA, REACTION_SCHEMA } from './prompt.js';
 import { idx, passable, dist, sectorOf, YIELD, N } from './map.js';
 import {
   UNITS, civCities, civUnits, canBuild, researchCost, MAX_TECH, relation, veilOpen, doctrineOffer, score,
+  wearinessPenaltyPct, wearinessPoints,
 } from './engine.js';
 
 export const PRESETS = {
@@ -217,6 +218,21 @@ export class GeminiPlayer {
 
 // ----------------------------------------------------------- Scripted bot
 // A simple heuristic opponent, used for free test runs and as a sparring partner.
+// How a scripted bot reads experimental war weariness. A penalty of 0 (the rule is off) leaves
+// every condition and every rng call exactly as it was.
+// At a 20% cut, do not open a new war. At 25%, offer peace half the time and accept peace even
+// when ahead. A rival at 30% is a slightly easier target. A single war with no conquests settles
+// near 20% and still uses the old strength checks; heavier cuts come from extra wars and captured
+// cities. Seeking peace any earlier ended those campaigns in a couple of turns.
+export const BOT_WEARINESS = {
+  holdFire: 20,
+  acceptPeace: 25,
+  seekPeace: 25,
+  seekChance: 0.5,
+  softTarget: 30,
+  softScale: 0.85,
+};
+
 const BOT_LINES = {
   greet: ['Greetings, neighbours. Let our borders stay quiet and our markets loud.', 'The Veil is gone. I offer friendship to any who do not test me.', 'We have watched you through the fog for a long time. Be wise.'],
   threat: ['Your cities look rich. It would be a shame if something happened to them.', 'Withdraw from our border or face the consequences.', 'You are the weakest at this table, and everyone knows it.'],
@@ -301,10 +317,13 @@ export class BotPlayer {
       const atWar = others.filter((c) => relation(s, me, c.idx) === 'war');
       const myStr = military.reduce((a, u) => a + UNITS[u.type].str, 0) * (1 + 0.12 * civ.tech);
       const strOf = (i) => civUnits(s, i).reduce((a, u) => a + UNITS[u.type].str, 0) * (1 + 0.12 * s.civs[i].tech);
+      const myPenalty = wearinessPenaltyPct(s, civ);
       if (this.warTarget !== null && (!s.civs[this.warTarget].alive || relation(s, me, this.warTarget) !== 'war')) this.warTarget = null;
       if (!atWar.length && s.turn > s.cfg.veilTurns + 3) {
         const weakest = others.filter((c) => relation(s, me, c.idx) !== 'alliance').sort((a, b) => strOf(a.idx) - strOf(b.idx))[0];
-        if (weakest && myStr > strOf(weakest.idx) * (1.6 - this.aggression * 0.6) && this.rng() < this.aggression * 0.35) {
+        const soft = weakest && wearinessPenaltyPct(s, weakest) >= BOT_WEARINESS.softTarget ? BOT_WEARINESS.softScale : 1;
+        // myPenalty < holdFire is true whenever the rule is off, and soft is 1, so the rng call stays put.
+        if (weakest && myPenalty < BOT_WEARINESS.holdFire && myStr > strOf(weakest.idx) * (1.6 - this.aggression * 0.6) * soft && this.rng() < this.aggression * 0.35) {
           o.diplomacy.push({ action: 'declare_war', target: weakest.key });
           o.messages.push({ to: weakest.key, text: this.pick(BOT_LINES.war) });
           this.warTarget = weakest.idx;
@@ -315,14 +334,20 @@ export class BotPlayer {
       }
       if (atWar.length && this.warTarget === null) this.warTarget = atWar[0].idx;
       for (const p of s.proposals.filter((p) => p.to === me)) {
-        if (p.type === 'peace' && (myStr < strOf(p.from) || this.rng() < 0.3)) {
+        if (p.type === 'peace' && (myStr < strOf(p.from) || this.rng() < 0.3 || myPenalty >= BOT_WEARINESS.acceptPeace)) {
           o.diplomacy.push({ action: 'propose_peace', target: s.civs[p.from].key });
           o.messages.push({ to: s.civs[p.from].key, text: this.pick(BOT_LINES.peace) });
         }
         if (p.type === 'alliance' && this.warTarget !== p.from && this.rng() < 0.6) o.diplomacy.push({ action: 'propose_alliance', target: s.civs[p.from].key });
       }
-      if (atWar.length && myStr < strOf(atWar[0].idx) * 0.7 && this.rng() < 0.3) {
-        o.diplomacy.push({ action: 'propose_peace', target: atWar[0].key });
+      const tired = myPenalty >= BOT_WEARINESS.seekPeace;
+      if (atWar.length && (myStr < strOf(atWar[0].idx) * 0.7 || tired) && this.rng() < (tired ? BOT_WEARINESS.seekChance : 0.3)) {
+        for (const foe of (tired ? atWar : [atWar[0]])) {
+          if (!o.diplomacy.some((d) => d.action === 'propose_peace' && d.target === foe.key)) {
+            o.diplomacy.push({ action: 'propose_peace', target: foe.key });
+          }
+        }
+        if (tired) thoughts.push(`Weariness is cutting our production and gold by ${myPenalty}%. We should make peace.`);
       }
       const leader = others.sort((a, b) => score(s, b.idx) - score(s, a.idx))[0];
       const friend = others.find((c) => c !== leader && relation(s, me, c.idx) === 'peace');
@@ -360,6 +385,7 @@ export class BotPlayer {
     if (!thoughts.length) thoughts.push(open ? 'We watch our neighbours and keep our blades sharp.' : 'Behind the Veil we grow, and we wait.');
     o.thoughts = thoughts.join(' ');
     o.notes = `aggression ${this.aggression.toFixed(2)}; war target ${this.warTarget ?? 'none'}`;
+    if (s.cfg.warWeariness) o.notes += `; weariness ${wearinessPoints(civ)} (-${wearinessPenaltyPct(s, civ)}%)`;
     return o;
   }
 

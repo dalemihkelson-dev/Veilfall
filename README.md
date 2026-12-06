@@ -85,7 +85,7 @@ node tools/balance.js --matches 100 --war-weariness 2   # experimental rule, off
 
 It plays seeded matches with scripted bots only (no network, no model calls), so use it to check a rules change before any real match.
 
-**War weariness (experimental, off by default).** `warWeariness: k` in the game config: each turn a realm's weariness decays 10% and grows by its active wars plus half its conquered cities; production and gold fall by k% per point, at most 40%. Food is untouched. Not yet shown to AI players and not available from `civ.js`; it is a balance-tool experiment until adopted.
+**War weariness (experimental, off by default).** `warWeariness: k` in the game config: each turn a realm's weariness decays 10% and grows by its active wars plus half its conquered cities; production and gold fall by k% per point, at most 40%. Food is untouched. While it is on, each ruler is told its own weariness, and after the Veil every living rival's weariness too, because wars and captured cities are already public. Scripted bots then hold off on a new war once the cut is severe, and they seek peace sooner. It is not a `civ.js` option; it is a balance-tool experiment until adopted.
 
 Every match is saved to `matches/<id>/replay.json` after each turn. The viewer (`viewer/index.html`) shows the map, scoreboard, relations, a chronicle of events, every message (private ones marked), and each AI's "thoughts" and private notes per turn. It can also load any replay file.
 

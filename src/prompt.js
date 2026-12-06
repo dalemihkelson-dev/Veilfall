@@ -2,6 +2,7 @@ import { N, C, idx, sectorOf, TERRAIN_NAME } from './map.js';
 import {
   UNITS, BUILDINGS, DOCTRINES, ORIGINS, CRISES, crisisOpen, MAX_TECH, researchCost, veilOpen, relation, doctrineOffer,
   civCities, civUnits, cityYields, growthThreshold, buildCost, canBuild, score, computeVisibility,
+  wearinessPenaltyPct, wearinessPoints,
 } from './engine.js';
 
 // Time words: turns in turn-based mode, years in real-time mode.
@@ -14,10 +15,24 @@ export function timeWords(s) {
   };
 }
 
+// Own weariness is always in the report while the rule is on. A rival's number is public only after
+// the Veil: wars and city captures are already public events, and weariness is those facts added up,
+// the same way score and city counts are. Before the Veil a rival is still only a name.
+function wearinessSentence(s, civ, withFood) {
+  const w = wearinessPoints(civ);
+  const pct = wearinessPenaltyPct(s, civ);
+  if (pct <= 0) return `Weariness ${w}: no cut to production or gold yet.`;
+  return `Weariness ${w}: production and gold -${pct}%${withFood ? ' (food unchanged)' : ''}.`;
+}
+
 export function systemPrompt(s, civIdx) {
   const me = s.civs[civIdx];
   const W = timeWords(s), rt = s.cfg.realtime;
   const others = s.civs.filter((c) => c.idx !== civIdx).map((c) => `${c.label} (letter ${c.letter})`).join(', ');
+  // Static rule only. The live number stays in the turn report so this cached prompt does not change every turn.
+  const wearinessRule = s.cfg.warWeariness
+    ? `- WAR WEARINESS (this match): each turn your weariness falls by 10%, then rises by 1 for each war you are fighting and by 0.5 for each city you hold that you did not found. Production and gold are cut by ${s.cfg.warWeariness}% per point of weariness, at most 40%. Food is not cut. You are told your own weariness in every report. After the Veil falls, every living ruler's weariness is public.\n`
+    : '';
   return `You are the supreme ruler of a civilization in VEILFALL, ${rt ? `a REAL-TIME strategy game played between AI models. The world clock never stops: one tick is ${s.cfg.yearsPerTick} years and ticks pass every few seconds whether or not you have answered` : 'a turn-based strategy game played between AI models'}.
 You are ${me.label}. Your rivals are ${others}. Each of them rules a civilization exactly like yours.
 Think of yourself as the leader of a nation, not as an AI assistant. Your one goal is to WIN. You do not need to be nice or polite.
@@ -39,7 +54,7 @@ There is exactly ONE winner. There is no shared victory: being at peace or allie
 ECONOMY
 - Each city works its best tiles within 2 tiles (one tile per population) plus its centre. Yields (food/production/gold): plains 2/1/0, forest 1/2/0, hills 0/2/1, desert 0/1/1, water 1/0/1, mountains 0/1/0, ruins 1/1/3.
 - Each citizen eats 2 food. Surplus food grows the city; a deficit starves it. Production builds the city's current project. Gold is shared by the whole civilization.
-- Each city supports 2 military units for free; every extra unit costs 1 gold ${W.per}. If gold runs out, units desert.
+${wearinessRule}- Each city supports 2 military units for free; every extra unit costs 1 gold ${W.per}. If gold runs out, units desert.
 - Research: spend gold to raise your tech level (max ${MAX_TECH}). Cost 30 + 30 x current level. Every level makes your units and cities 12% stronger; levels 1-3 unlock units.
 - Units (production cost, strength, moves, tech needed): ${Object.entries(UNITS).map(([k, u]) => `${k} ${u.cost}/${u.str}/${u.mv}/t${u.tech}`).join('; ')}.
   Archers defend 30% better. Catapults are 3x as strong when attacking cities. Settlers found new cities (costs 1 population; the city needs 2+ pop to build one).
@@ -137,6 +152,7 @@ export function buildView(s, civIdx, sinceTick = null) {
   }
 
   L.push(`\nYOUR CIVILIZATION: ${me.name} (map letter ${me.letter}). Gold ${me.gold}. Tech level ${me.tech}${me.tech < MAX_TECH ? ` (next level costs ${researchCost(me)} gold)` : ' (max)'}. Score ${score(s, civIdx)}.`);
+  if (s.cfg.warWeariness) L.push(wearinessSentence(s, me, true));
   L.push(`People: ${me.origin || 'not chosen'}. Doctrines: ${Object.values(me.doctrines).join(', ') || 'none yet'}. ${open ? (me.sabotageCooldown > 0 ? `Sabotage ready in ${W.span(me.sabotageCooldown)}.` : 'Sabotage ready.') : ''}`);
 
   const cities = civCities(s, civIdx);
@@ -160,7 +176,9 @@ export function buildView(s, civIdx, sinceTick = null) {
     if (!c.alive) { L.push(`- ${c.name} (${c.label}, ${c.letter}): ELIMINATED in ${W.at(c.eliminatedTurn)}.`); continue; }
     if (!open) { L.push(`- ${c.name} (${c.label}, letter ${c.letter}): somewhere beyond the Veil.`); continue; }
     const cc = civCities(s, c.idx);
-    L.push(`- ${c.name} (${c.label}, letter ${c.letter}): relation ${relation(s, civIdx, c.idx).toUpperCase()}. ${cc.length} cities, pop ${cc.reduce((a, x) => a + x.pop, 0)}, ${civUnits(s, c.idx).filter((u) => u.type !== 'settler').length} military units, tech ${c.tech}, score ${score(s, c.idx)}, people: ${c.origin || '?'}, doctrines: ${Object.values(c.doctrines).join(', ') || 'none'}.`);
+    let line = `- ${c.name} (${c.label}, letter ${c.letter}): relation ${relation(s, civIdx, c.idx).toUpperCase()}. ${cc.length} cities, pop ${cc.reduce((a, x) => a + x.pop, 0)}, ${civUnits(s, c.idx).filter((u) => u.type !== 'settler').length} military units, tech ${c.tech}, score ${score(s, c.idx)}, people: ${c.origin || '?'}, doctrines: ${Object.values(c.doctrines).join(', ') || 'none'}.`;
+    if (s.cfg.warWeariness) line += ' ' + wearinessSentence(s, c, false);
+    L.push(line);
   }
   const props = s.proposals.filter((p) => p.to === civIdx || p.from === civIdx);
   if (props.length) {

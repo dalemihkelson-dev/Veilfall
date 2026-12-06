@@ -33,6 +33,11 @@ export async function playBotMatch({ seed, veilTurns = 25, maxTurns = 80, era1Tu
     seed, winner: s.winner, kind, turns: s.turn, firstWar: firstWar.turn, eliminated,
     scores, margin: sorted[0] - sorted[1], relMargin: sorted[0] ? (sorted[0] - sorted[1]) / sorted[0] : 0,
     cities: s.civs.map((c) => civCities(s, c.idx).length),
+    // A peace is a war that ended while both realms were still alive. Length uses the end turn, or the
+    // final turn when the war was still going when the match stopped.
+    wars: s.wars.length,
+    peaceTreaties: s.wars.filter((w) => w.end !== null && s.civs[w.a].alive && s.civs[w.b].alive).length,
+    warLengths: s.wars.map((w) => (w.end ?? s.turn) - w.start),
   };
 }
 
@@ -61,6 +66,9 @@ export function summarise(results) {
     closeFinishes: pct(results.filter((r) => r.relMargin <= 0.10).length, n),
     blowouts: pct(results.filter((r) => r.relMargin >= 0.40).length, n),
     medianEliminations: median(results.map((r) => r.eliminated.length)),
+    wars: results.reduce((a, r) => a + (r.wars || 0), 0),
+    peaceTreaties: results.reduce((a, r) => a + (r.peaceTreaties || 0), 0),
+    medianWarLength: median(results.flatMap((r) => r.warLengths || [])),
   };
 }
 
@@ -79,5 +87,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`How games end: ${Object.entries(sum.winKinds).map(([k, v]) => `${k} ${v} (${pct(v, matches)})`).join(', ')}`);
     console.log(`Median length ${sum.medianTurns} turns; median first war turn ${sum.medianFirstWar ?? 'none'}; matches with no war ${sum.noWarMatches}`);
     console.log(`Median winning margin ${sum.medianMargin} points (${sum.medianRelMargin} of the winner's score); close finishes (runner-up within 10%) ${sum.closeFinishes}; blowouts (runner-up under 60%) ${sum.blowouts}; median eliminations ${sum.medianEliminations}`);
+    console.log(`Wars ${sum.wars}; peace treaties while both sides lived ${sum.peaceTreaties}; median war length ${sum.medianWarLength ?? 'none'} turns`);
   }
 }
