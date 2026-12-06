@@ -41,8 +41,29 @@ test('software WebGL2 (SwiftShader, llvmpipe) is refused unless forced', () => {
 test('viewer loads the kit before its own script, honours #gfx=off and keeps the 2D path', () => {
   assert.ok(html.indexOf('<script src="gfx/studio-gfx.js"></script>') < html.indexOf('<script>\n{'));
   assert.match(html, /gfx=off/);
-  assert.match(html, /if \(gpu\) \{[\s\S]*?\} else \{\s*ctx\.imageSmoothingEnabled = true;\s*ctx\.drawImage\(terrainCv/);
+  assert.match(html, /if \(!gpu\) \{\s*ctx\.fillStyle = '#061321'; ctx\.fillRect\(0, 0, W, H\);\s*ctx\.imageSmoothingEnabled = true;\s*ctx\.drawImage\(terrainCv/);
+  assert.match(html, /onContextLost:/, 'context loss drops to the 2D map');
   assert.match(html, /<canvas id="gfx" aria-hidden="true" hidden><\/canvas>/);
+});
+
+test('bad sizes and options are refused before touching WebGL', () => {
+  const G = loadKit(() => null);
+  let asked = 0;
+  const cv = { getContext: () => { asked++; return null; } };
+  for (const o of [{ cols: 0, rows: 3 }, { cols: 3.5, rows: 3 }, { cols: 3, rows: 1e6 }, { cols: 3, rows: 3 }]) assert.equal(G.createTerrain(cv, o), null);
+  assert.equal(asked, 0, 'no context for invalid input (last case has no tile function)');
+  assert.ok(G.limits.maxPixels <= 3840 * 2160 && G.limits.maxBakeSide <= 2048);
+});
+
+test('one GPU timer query in flight, reduced motion and context loss handled, dispose frees resources', () => {
+  assert.match(kit, /if \(timer && !pendingQuery\)/);
+  assert.match(kit, /GPU_DISJOINT_EXT/);
+  assert.match(kit, /prefers-reduced-motion/);
+  assert.match(kit, /const time = still\(\) \? 0/);
+  assert.match(kit, /webglcontextlost/);
+  assert.match(kit, /checkFramebufferStatus/);
+  assert.match(kit, /if \(disposed\) return;/);
+  for (const f of ['deleteTexture', 'deleteFramebuffer', 'deleteProgram', 'deleteBuffer']) assert.ok(kit.includes(f), f);
 });
 
 test('kit makes no network requests and stores nothing', () => {

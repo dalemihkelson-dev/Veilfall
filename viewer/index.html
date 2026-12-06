@@ -234,7 +234,14 @@ function setupGpuTerrain() {
   const T = R.meta.terrain;
   try {
     el.hidden = false;
-    gpu = StudioGFX.createTerrain(el, { cols: N, rows: N, seed: R.seed || 1, allowSoftware: /(?:^#|&)gfx=force\b/.test(location.hash || ''), tile: (x, y) => GPU_TILE[T[y * N + x]] || GPU_TILE['.'] });
+    let me = null;
+    me = gpu = StudioGFX.createTerrain(el, {
+      cols: N, rows: N, seed: R.seed || 1, allowSoftware: /(?:^#|&)gfx=force\b/.test(location.hash || ''),
+      tile: (x, y) => GPU_TILE[T[y * N + x]] || GPU_TILE['.'],
+      // GPU reset or driver crash: drop to the Canvas2D map at once, rebuild when the context comes back
+      onContextLost: () => { if (gpu === me) { gpu = null; el.hidden = true; } },
+      onContextRestored: () => { me.dispose(); if (R && R.meta.terrain === T && !gpu) setupGpuTerrain(); },
+    });
   } catch (e) { console.warn('GPU terrain off:', e); gpu = null; }
   if (!gpu) el.hidden = true;
 }
@@ -295,8 +302,10 @@ function draw(now) {
   // terrain
   if (gpu) {
     // the sun drifts slowly through the match so relief shadows move
-    gpu.render({ ox, oy, scale: s, dpr, time: t, sunAz: 140 + 25 * Math.sin(pos * 0.05), sunEl: 34 + 8 * Math.cos(pos * 0.07) });
-  } else {
+    if (!gpu.render({ ox, oy, scale: s, dpr, time: t, sunAz: 140 + 25 * Math.sin(pos * 0.05), sunEl: 34 + 8 * Math.cos(pos * 0.07) })) { gpu = null; $('gfx').hidden = true; }
+  }
+  if (!gpu) {
+  ctx.fillStyle = '#061321'; ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(terrainCv, ox, oy, N * s, N * s);
   // water shimmer
