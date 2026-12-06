@@ -64,12 +64,16 @@ else {
   const standIn = flag('stand-in');
   const seed = Number(opt('seed', Math.floor(Math.random() * 1e6)));
   const palette = ['#E8743B', '#9B6BF2', '#1FB5A0', '#3B82F6'];
+  const presetLetters = new Set(keys.map(k => PRESETS[k]?.letter));
   const usedLetters = new Set();
   const seats = keys.map((k, i) => {
     const p = PRESETS[k];
     if (!p) { console.error(`Unknown player "${k}". Options: ${Object.keys(PRESETS).join(', ')}`); process.exit(1); }
     let letter = p.letter;
-    if (usedLetters.has(letter)) letter = 'ABCD'[i];
+    if (usedLetters.has(letter)) {
+      const candidates = ['ABCD'[i], ...'ABCD'];
+      letter = candidates.find(candidate => !usedLetters.has(candidate) && !presetLetters.has(candidate));
+    }
     usedLetters.add(letter);
     const color = keys.indexOf(k) !== i || k === 'bot' ? palette[i] : p.color;
     const key = keys.filter((x) => x === k).length > 1 ? `${k}${i + 1}` : k;
@@ -217,6 +221,14 @@ else {
   replay.narratorUsage = narrator ? { ...narrator.usage } : null;
   save();
   console.log(`\n\n${s.civs[s.winner].name} (${s.civs[s.winner].label}) wins: ${s.winReason}.`);
+  const standings = s.civs.map(civ => ({ civ, points: score(s, civ.idx) }));
+  standings.sort((a, b) => Number(b.civ.idx === s.winner) - Number(a.civ.idx === s.winner)
+    || Number(b.civ.alive) - Number(a.civ.alive) || b.points - a.points);
+  console.log('Final standings');
+  for (const { civ, points } of standings) {
+    const outcome = civ.idx === s.winner ? 'Winner' : civ.alive ? 'Survived' : 'Eliminated';
+    console.log(`  [${civ.letter}] ${civ.name} (${civ.label}) — ${points} points — ${outcome}`);
+  }
   console.log(noSave ? 'Replay not saved (--no-save).' : `Replay saved to ${replayPath}`);
   const usage = players.map((p, i) => `${seats[i]?.label || 'Narrator (Haiku)'}: ${p.usage.calls} calls, ${p.usage.input} in / ${p.usage.output} out tokens${p.usage.equivUsd ? ` (about $${p.usage.equivUsd.toFixed(2)} at API list prices, drawn from your plan)` : ''}${p.usage.failures ? `, ${p.usage.failures} failed turns` : ''}`);
   console.log(usage.join('\n'));

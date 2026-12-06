@@ -3,6 +3,8 @@
 User-visible changes to Veilfall, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Finished CLI matches show every realm’s final score and outcome, with the winner first.
+- Assign each seat a distinct command and scoreboard letter in matches with repeated player presets.
 - Keep imported replays separate from live polling, reset timeline and transient effects on replay changes, and preserve native keyboard controls. Reject structurally incomplete replay files.
 - `tools/balance.js`: free bot-only balance report (seat win rates, how games end, length, winning margins).
 

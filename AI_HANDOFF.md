@@ -23,6 +23,16 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## CLI final standings and free-match verification
+
+Codex, engineering and QA, on `fix/unique-seat-letters` for PR #10. The CLI shows each realm’s seat, name, score and outcome after a match. The launch regression runs an isolated copy of the CLI and rules with no provider environment or dotenv files, and aborts on fetch, TCP connections and child-process launches. It also verifies the local chronicle, distinct letters, scores and winner. The README explains the local summary and when the Gemini key is required.
+
+All 13 npm tests passed. A seeded 12-turn match with four default seats completed with zero network syscalls and a single exec (Node itself). A two-seat smoke completed; an explicit nonbot seat under `--bots-only` exited with the expected refusal. Direct probes of fetch and child-process launch each triggered the guard. No paid calls.
+
+## 2026-12-05 - Distinct seat letters
+
+Codex engineering follow-up to PR #10 on `fix/unique-seat-letters` (base `cf8f316`). CLI seats reserve preset initials before assigning fallback letters. Updated civ.js, the free-launch test and changelog. The CLI regression reproduced duplicate B letters on the original revision. All 13 npm tests passed after the fix, including default and mixed stand-in lineups. Local bots supplied the gameplay verification.
+
 ## 2026-12-05 - Replay import isolation
 - Date: 2026-12-05
 - AI responsible: ChatGPT
