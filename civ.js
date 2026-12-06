@@ -5,6 +5,8 @@
 //   node civ.js --players opus,sonnet,haiku       # any 2-4 seats (top, right, bottom, left)
 //   node civ.js --players opus,bot,bot,gemini     # mix in free scripted bots
 //   node civ.js --stand-in                        # all seats played by bots (free dry run)
+//   node civ.js --rulers free                     # scripted orders, distinct personality text, $0
+//   node civ.js --rulers local                    # optional loopback model (Ollama / llama.cpp), $0
 //   node civ.js --replay matches/<id>/replay.json # just watch a saved match
 //
 // Options: --bots-only (refuse any non-bot seat)  --no-save (don't write matches/)  --turns 80  --veil 25  --era1 8  --seed 42  --port 8787  --effort medium  --no-serve  --talk-during-veil
@@ -30,13 +32,20 @@ for (const f of ['.env', '.env.local']) {
 }
 
 const args = process.argv.slice(2);
-const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : def; };
-const flag = (name) => args.includes(`--${name}`);
+const opt = (name, def) => {
+  const eq = args.find((a) => a.startsWith(`--${name}=`));
+  if (eq) return eq.slice(name.length + 3);
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : def;
+};
+const flag = (name) => args.includes(`--${name}`) || args.some((a) => a.startsWith(`--${name}=`));
 
 const { score, veilOpen } = await import('./src/engine.js');
 const { runMatch, FatalPlayerError } = await import('./src/match.js');
 const { systemPrompt, buildView, reactionPrompt, REACTION_SCHEMA, NARRATOR_SYSTEM, narratorPrompt } = await import('./src/prompt.js');
 const { PRESETS, makePlayer, BotPlayer, ClaudeCodePlayer, AnthropicPlayer } = await import('./src/players.js');
+const { PERSONALITIES, FreeRuler, seatForPersonality, writeChronicle } = await import('./src/free-rulers.js');
+const { LocalModelPlayer, assertLoopback } = await import('./src/local-model.js');
 
 const port = Number(opt('port', 8787));
 if (opt('effort')) process.env.CIV_EFFORT = opt('effort');
@@ -71,22 +80,47 @@ function serve() {
 
 if (replay) { serve(); }
 else {
+  // Standard match is four local bots. Paid seats are opt-in via --players.
+  const rulersMode = String(opt('rulers', 'paid') || 'paid').toLowerCase();
+  if (!['paid', 'free', 'local'].includes(rulersMode)) { console.error('--rulers must be paid, free, or local.'); process.exit(1); }
   const keys = opt('players', 'bot,bot,bot,bot').split(',').map((k) => k.trim().toLowerCase()).filter(Boolean);
-  if (keys.length < 2 || keys.length > 4) { console.error('Use 2 to 4 players.'); process.exit(1); }
   const standIn = flag('stand-in');
   const seed = Number(opt('seed', Math.floor(Math.random() * 1e6)));
+  let localUrl = '';
+  let localModelName = '';
+  if (rulersMode === 'local') {
+    localUrl = opt('local-url', process.env.VEILFALL_LOCAL_URL || 'http://127.0.0.1:11434/v1');
+    localModelName = opt('local-model', process.env.VEILFALL_LOCAL_MODEL || 'local');
+    try { assertLoopback(localUrl); } catch (err) { console.error(err.message); process.exit(1); }
+  }
   const palette = ['#E8743B', '#9B6BF2', '#1FB5A0', '#3B82F6'];
   const usedLetters = new Set();
-  const seats = keys.map((k, i) => {
-    const p = PRESETS[k];
-    if (!p) { console.error(`Unknown player "${k}". Options: ${Object.keys(PRESETS).join(', ')}`); process.exit(1); }
-    let letter = p.letter;
-    if (usedLetters.has(letter)) letter = 'ABCD'[i];
-    usedLetters.add(letter);
-    const color = keys.indexOf(k) !== i || k === 'bot' ? palette[i] : p.color;
-    const key = keys.filter((x) => x === k).length > 1 ? `${k}${i + 1}` : k;
-    return { key, letter, color, label: standIn ? `${p.label} (bot stand-in)` : (key !== k ? `${p.label} ${i + 1}` : p.label), model: standIn ? 'heuristic' : p.model, provider: standIn ? 'bot' : p.provider, preset: k };
-  });
+  let seats;
+  if (rulersMode === 'free' || rulersMode === 'local') {
+    const n = args.some((a) => a === '--players' || a.startsWith('--players=')) ? keys.length : 4;
+    if (n < 2 || n > 4) { console.error('Use 2 to 4 players.'); process.exit(1); }
+    if (rulersMode === 'free') {
+      seats = PERSONALITIES.slice(0, n).map((p) => seatForPersonality(p));
+    } else {
+      seats = Array.from({ length: n }, (_, i) => ({
+        key: n > 1 && i ? `local${i + 1}` : 'local',
+        letter: 'ABCD'[i], color: palette[i], label: `Local model ${i + 1}`,
+        model: localModelName, provider: 'local', preset: 'local',
+      }));
+    }
+  } else {
+    if (keys.length < 2 || keys.length > 4) { console.error('Use 2 to 4 players.'); process.exit(1); }
+    seats = keys.map((k, i) => {
+      const p = PRESETS[k];
+      if (!p) { console.error(`Unknown player "${k}". Options: ${Object.keys(PRESETS).join(', ')}`); process.exit(1); }
+      let letter = p.letter;
+      if (usedLetters.has(letter)) letter = 'ABCD'[i];
+      usedLetters.add(letter);
+      const color = keys.indexOf(k) !== i || k === 'bot' ? palette[i] : p.color;
+      const key = keys.filter((x) => x === k).length > 1 ? `${k}${i + 1}` : k;
+      return { key, letter, color, label: standIn ? `${p.label} (bot stand-in)` : (key !== k ? `${p.label} ${i + 1}` : p.label), model: standIn ? 'heuristic' : p.model, provider: standIn ? 'bot' : p.provider, preset: k };
+    });
+  }
   if (flag('bots-only')) {
     const humans = seats.filter((st) => st.provider !== 'bot').map((st) => st.label);
     if (humans.length) { console.error(`--bots-only: refusing to start, these seats are not bots: ${humans.join(', ')}. Use --players bot,bot,... or --stand-in.`); process.exit(1); }
@@ -99,7 +133,11 @@ else {
     if (!seat || !ART_KEYS.includes(art)) { console.error(`--art: "${pair}" needs a player key (${seats.map((st) => st.key).join(', ')}) and an art key (${ART_KEYS.join(', ')}).`); process.exit(1); }
     seat.art = art;
   }
-  const players = seats.map((st, i) => (st.provider === 'bot' ? new BotPlayer(PRESETS.bot, seed + i * 31) : makePlayer(st.preset, seed + i)));
+  const players = seats.map((st, i) => {
+    if (rulersMode === 'free') return new FreeRuler(PERSONALITIES[i], seed + i * 31);
+    if (rulersMode === 'local') return new LocalModelPlayer(st, { baseUrl: localUrl, model: localModelName });
+    return st.provider === 'bot' ? new BotPlayer(PRESETS.bot, seed + i * 31) : makePlayer(st.preset, seed + i);
+  });
 
   const missing = [];
   if (seats.some((s) => s.provider === 'anthropic') && process.env.CIV_CLAUDE_VIA === 'api' && !process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) missing.push('ANTHROPIC_API_KEY');
@@ -130,14 +168,18 @@ else {
   let s, lastReact, lastNarrated = 0; // set in onStart
   const save = () => { if (noSave) return; replay.wars = s.wars; fs.writeFileSync(replayPath, JSON.stringify(replay)); };
 
-  if (allBots) console.log('Local scripted match: no external model calls.');
+  if (rulersMode === 'free') console.log('Free rulers: personality diplomacy and chronicle, no external model calls.');
+  else if (rulersMode === 'local') console.log(`Local model at ${localUrl} model ${localModelName}: no paid API.`);
+  else if (allBots) console.log('Local scripted match: no external model calls.');
   else console.log(`Claude seats play via ${players.some((p) => p.constructor.name === 'ClaudeCodePlayer') ? 'Claude Code on your plan (no API credits)' : 'the Anthropic API'}.`);
 
   // ---- reactions (short in-character lines after dramatic moments) and the narrator
   const pending = new Set();
   const track = (p) => { pending.add(p); p.finally(() => pending.delete(p)); return p; };
   const reactGap = realtime ? 10 : 2;
-    const useReactions = !allBots && !flag('no-reactions');
+    const useReactions = (rulersMode === 'free' || rulersMode === 'local')
+      ? !flag('no-reactions')
+      : (!allBots && !flag('no-reactions'));
   const REACT_TYPES = new Set(['capture', 'war', 'strike', 'doom', 'eliminated', 'hero', 'revolt', 'treaty']);
   const react = (events) => {
     if (!useReactions) return;
@@ -155,8 +197,11 @@ else {
       }
     }
   };
+  const useFreeChronicle = rulersMode === 'free' && !flag('no-narrator');
   let narrator = null;
-  if (!flag('no-narrator') && !allBots) {
+  if (rulersMode === 'local' && !flag('no-narrator')) {
+    narrator = new LocalModelPlayer({ label: 'Local narrator', model: localModelName, provider: 'local' }, { baseUrl: localUrl, model: localModelName });
+  } else if (rulersMode === 'paid' && !allBots && !flag('no-narrator') && !standIn) {
     const viaApi = (process.env.CIV_CLAUDE_VIA === 'api') || ((process.env.CIV_CLAUDE_VIA || 'auto') === 'auto' && (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN));
     narrator = viaApi ? new AnthropicPlayer(PRESETS.haiku) : new ClaudeCodePlayer(PRESETS.haiku, { effort: 'low' });
   }
@@ -173,6 +218,10 @@ else {
       s.events.push(ev);
       replay.chronicle.push({ from, to, text: ev.text });
     };
+    if (useFreeChronicle) {
+      push(writeChronicle(s, from, evs, final));
+      return Promise.resolve();
+    }
     if (!narrator) {
       const counts = {};
       for (const e of evs) counts[e.type] = (counts[e.type] || 0) + 1;
@@ -217,7 +266,7 @@ else {
       onResume: () => console.log('\n  >> Resuming the world.'),
       onPlayerError: (civ, err) => {
         console.error(`\n${civ.label}: ${err.message}`);
-        const fatal = realtime ? /auth|api key|permission|401|403|unavailable/i.test(err.message) : /auth|api key|permission|401|403/i.test(err.message);
+        const fatal = /auth|api key|permission|401|403|not reachable|does not fall back/i.test(err.message) || (realtime && /unavailable/i.test(err.message));
         if (fatal) console.error(realtime ? 'Stopping: fix access and run again.' : 'Stopping: fix the API key and run again.');
         return fatal;
       },

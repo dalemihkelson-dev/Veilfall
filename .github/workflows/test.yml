@@ -14,4 +14,5 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # npm test preloads tools/test-support/no-model-calls.cjs. Do not add a model call here.
       - run: npm test
