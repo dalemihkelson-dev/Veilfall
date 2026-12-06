@@ -429,6 +429,16 @@ export function warWearinessTick(s) {
 }
 export function wearyMult(s, civ) { return 1 - Math.min(0.4, 0.01 * s.cfg.warWeariness * (civ.weary || 0)); }
 
+// Whole-number percent cut to production and gold. 0 when the rule is off, so callers can
+// branch on it without a second flag. Points are the stored weariness, rounded to the hundredth.
+export function wearinessPenaltyPct(s, civ) {
+  if (!s.cfg.warWeariness) return 0;
+  return Math.round((1 - wearyMult(s, civ)) * 100);
+}
+export function wearinessPoints(civ) {
+  return Math.round(((civ && civ.weary) || 0) * 100) / 100;
+}
+
 export function growthThreshold(s, city) {
   const t = 6 + 3 * city.pop;
   const c = s.civs[city.owner];
@@ -630,7 +640,11 @@ export function resolveTurn(s, orders) {
       if (civ.gold < 15) continue;
       civ.gold -= 15; civ.sabotageCooldown = Math.ceil(s.cfg.sabotageCooldown / 2);
       const cc = civCities(s, t.idx);
-      event(s, 'intel', `Your scouts report on ${t.name} (${t.label}): ${cc.length} cities, population ${cc.reduce((a, c) => a + c.pop, 0)}, ${civUnits(s, t.idx).filter((u) => UNITS[u.type].str > 0).length} fighting units, tech ${t.tech}, gold ${t.gold}, people ${t.origin || 'unknown'}, doctrines ${Object.values(t.doctrines).join(', ') || 'none'}. Their capital is ${cc.find((c) => c.isCapital && c.originalOwner === t.idx)?.name || 'lost'}.`, [civ.idx], { public: false, secretOf: civ.idx });
+      let report = `Your scouts report on ${t.name} (${t.label}): ${cc.length} cities, population ${cc.reduce((a, c) => a + c.pop, 0)}, ${civUnits(s, t.idx).filter((u) => UNITS[u.type].str > 0).length} fighting units, tech ${t.tech}, gold ${t.gold}, people ${t.origin || 'unknown'}, doctrines ${Object.values(t.doctrines).join(', ') || 'none'}. Their capital is ${cc.find((c) => c.isCapital && c.originalOwner === t.idx)?.name || 'lost'}.`;
+      // A paid scout already returns a full report, including through the Veil. Weariness is part of
+      // that report only while the rule is on, so the default text stays byte-identical.
+      if (s.cfg.warWeariness) report += ` Weariness ${wearinessPoints(t)}: production and gold -${wearinessPenaltyPct(s, t)}%.`;
+      event(s, 'intel', report, [civ.idx], { public: false, secretOf: civ.idx });
     } else if (open) {
       const cost = sub ? 20 : 40;
       if (civ.gold < cost || t.tech <= civ.tech || civ.tech >= MAX_TECH) continue;

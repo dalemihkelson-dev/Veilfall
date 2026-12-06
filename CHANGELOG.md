@@ -3,7 +3,8 @@
 User-visible changes to Veilfall, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
-- Experimental war weariness rule (`warWeariness`, off by default; `tools/balance.js --war-weariness k`). Default matches and replays unchanged.
+- Experimental war weariness, still off by default: when it is on, rulers see their own weariness (and rivals' after the Veil) plus a short rules note, and scripted bots weigh it when choosing war and peace. Default matches and replays unchanged.
+- `tools/balance.js` also reports how many wars were fought, how many ended in peace with both sides alive, and the median war length.
 - Optional Golden Sun settlement art in the viewer: two population tiers, explicit per-player mapping (`--art`, or `#art=` for old replays), procedural cities kept as the fallback.
 - Keep imported replays separate from live polling, reset timeline and transient effects on replay changes, and preserve native keyboard controls. Reject structurally incomplete replay files.
 - `tools/balance.js`: free bot-only balance report (seat win rates, how games end, length, winning margins).

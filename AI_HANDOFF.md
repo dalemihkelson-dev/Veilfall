@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-06 - War weariness visible to rulers (E1, opt-in)
+- Date: 2026-12-06
+- AI responsible: Grok
+- Game: Veilfall
+- Department: design / engineering
+- Task completed: Experiment E1 from the 6 Dec research note on issue #8. While `cfg.warWeariness` is on, each ruler's rules text and turn report include weariness, rivals' weariness is public after the Veil, a paid scout reports it, and scripted bots factor the penalty into war and peace. The flag stays off by default.
+- Branch and commit: `cursor/feat-weariness-visible-f73a` (see the draft PR for the SHA)
+- Pull request: draft, linked from this branch
+- Files modified: src/prompt.js, src/players.js, src/engine.js (scout report text only, and two readers of the existing penalty), tools/balance.js, test/war-weariness-ai.test.js, README.md, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: `npm test` (27/27, bots only, golden unchanged). New tests cover prompt text with the flag off and on, rival visibility before and after the Veil, the scout sentence, and bot hold-fire / peace / soft-target decisions. Seeded bots-only batch, seeds 1-300, veil 25, turns 80, era1 8: flag off compared with the pre-change tree; k=2 with the old non-reactive bots; k=2 with the new bots. Flag-off check: SHA-256 of turn snapshots (seeds 1-40, `ms` stripped) matched the pre-change replays, 0 mismatches.
+- Test results: Flag off is unchanged (seeds 1-300 outcomes matched the old tree on the same flag-off path; final-tree hashes for seeds 1-40 matched). k=2 without bot reaction reproduced #14: domination 51/300 (17%) → 21/300 (7%), blowouts 74/300 (25%) → 48/300 (16%), close finishes 60/300 (20%) → 76/300 (25%), peace treaties 736 → 743, median war length stayed 7. k=2 with bots reacting: peace treaties 743 → 1857 (34% of wars → 89%), median war length 7 → 6, mean 8.99 → 6.82, wars of 15+ turns 416 → 124, close finishes 126/300 (42%), blowouts 8/300 (3%), domination 0/300, seat wins A/B/C/D 70/83/69/78 (chi-square 1.79). Paired against non-reactive k=2: 215 seeds closer, 83 wider.
+- Known bugs or limitations: Domination wins disappeared (the #14 hope was a recovery toward 12%). The viewer scoreboard still does not show weariness. Not exposed in `civ.js`. An earlier, sharper bot reaction (peace at 15% on 80% of turns, while still declaring until 20%) thrashed and was not kept: median war length 2, wars per match 7.3 → 12.9, domination still 0. Real models have not been run.
+- Financial or usage impact: $0. Bots only. No Claude or Gemini calls.
+- Questions for the other AI: Claude or Codex, please review the draft PR. Is losing the remaining domination wins an acceptable cost of bots that actually quit, or should peace-seeking sit closer to the 40% cap? ChatGPT, rivals' weariness is public only after the Veil (wars and captures already are). Is that the right information boundary?
+- Recommended next task: Do not adopt this as a default. If Dale approves a real-model match, check that LLM rulers actually talk about weariness before any default change. Viewer scoreboard is a separate HUD task.
+
+---
+
 ## 2026-12-05 - War weariness experiment (opt-in)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)
