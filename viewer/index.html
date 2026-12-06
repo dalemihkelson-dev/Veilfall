@@ -15,6 +15,7 @@
 html,body{margin:0;height:100%;background:#061321;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
 #stage{position:fixed;inset:0}
 #cv{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#gfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #cv.drag{cursor:grabbing}
 .glass{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px}
 #top{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));display:flex;gap:12px;align-items:flex-start;pointer-events:none}
@@ -102,6 +103,7 @@ select{font:600 14px Inter;background:var(--glass);color:var(--ink);border:1px s
 </style>
 
 <div id="stage">
+  <canvas id="gfx" aria-hidden="true" hidden></canvas>
   <canvas id="cv" aria-label="Animated map of the continent"></canvas>
   <div id="loading">Loading the world…</div>
   <div id="pausebar" hidden></div>
@@ -138,6 +140,7 @@ select{font:600 14px Inter;background:var(--glass);color:var(--ink);border:1px s
   <div id="tip" class="glass" hidden></div>
 </div>
 
+<script src="gfx/studio-gfx.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -161,6 +164,7 @@ function sector(x, y) { const C = (N - 1) / 2, dx = x - C, dy = y - C; if (Math.
 const BASE = { '.': '#7fa24f', f: '#4f7a3c', h: '#9a8a5c', d: '#d1b77a', '^': '#8a8b90', '*': '#b39663', '~': '#1d4f78' };
 function buildTerrain() {
   const T = R.meta.terrain, C = (N - 1) / 2;
+  setupGpuTerrain();
   terrainCv = document.createElement('canvas'); terrainCv.width = terrainCv.height = N * TS;
   const g = terrainCv.getContext('2d'), rnd = seeded(R.seed + 7);
   const deep = g.createRadialGradient(N * TS / 2, N * TS / 2, N * TS * .2, N * TS / 2, N * TS / 2, N * TS * .75);
@@ -214,6 +218,27 @@ function buildTerrain() {
   }
 }
 
+// ---------- GPU terrain (studio-gfx): lit relief, soft shadows, animated water, bloom ----------
+// Optional: needs WebGL2 and gfx/studio-gfx.js next to this page. #gfx=off (or a missing file,
+// no WebGL2, a shader error) keeps the Canvas2D terrain above, so the replay always draws.
+const GPU_TILE = {
+  '~': { h: -0.5 }, '.': { h: 0.12 }, f: { h: 0.17, forest: 1 }, h: { h: 0.28, rock: 0.5 },
+  d: { h: 0.1, dry: 1 }, '^': { h: 0.55, rock: 1, snow: 1 }, '*': { h: 0.14, dry: 0.5, glow: 1 },
+};
+let gpu = null;
+function gpuWanted() { return !/(?:^#|&)gfx=off\b/.test(location.hash || '') && !!window.StudioGFX; }
+function setupGpuTerrain() {
+  if (gpu) { gpu.dispose(); gpu = null; }
+  const el = $('gfx'); el.hidden = true;
+  if (!gpuWanted()) return;
+  const T = R.meta.terrain;
+  try {
+    el.hidden = false;
+    gpu = StudioGFX.createTerrain(el, { cols: N, rows: N, seed: R.seed || 1, allowSoftware: /(?:^#|&)gfx=force\b/.test(location.hash || ''), tile: (x, y) => GPU_TILE[T[y * N + x]] || GPU_TILE['.'] });
+  } catch (e) { console.warn('GPU terrain off:', e); gpu = null; }
+  if (!gpu) el.hidden = true;
+}
+
 // ---------- canvas & camera ----------
 const cv = $('cv'), ctx = cv.getContext('2d');
 let W = 0, H = 0, dpr = 1;
@@ -262,17 +287,22 @@ function frameData(k) {
 function draw(now) {
   const t = now / 1000;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#061321'; ctx.fillRect(0, 0, W, H);
+  if (gpu) ctx.clearRect(0, 0, W, H); else { ctx.fillStyle = '#061321'; ctx.fillRect(0, 0, W, H); }
   if (!R) return;
   const k = Math.min(R.turns.length - 1, Math.floor(pos)), f = pos - k;
   const T = R.turns[k], civs = R.meta.civs;
   const [ox, oy, s] = toScreen(0, 0);
   // terrain
+  if (gpu) {
+    // the sun drifts slowly through the match so relief shadows move
+    gpu.render({ ox, oy, scale: s, dpr, time: t, sunAz: 140 + 25 * Math.sin(pos * 0.05), sunEl: 34 + 8 * Math.cos(pos * 0.07) });
+  } else {
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(terrainCv, ox, oy, N * s, N * s);
   // water shimmer
   ctx.strokeStyle = 'rgba(190,225,255,.22)'; ctx.lineWidth = Math.max(1, s * .05);
   for (const [x, y, ph] of waterTiles) { const a = Math.sin(t * 1.3 + ph); if (a < .55) continue; const [sx, sy] = toScreen(x + .2 + (a - .55) * .6, y + .5 + Math.sin(ph) * .2); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + s * .3, sy); ctx.stroke(); }
+  }
   // territory
   const fd = frameData(k);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = T.owner[y * N + x]; if (o === '.') continue; ctx.fillStyle = hexA(civs[+o].color, .3); ctx.fillRect(ox + x * s, oy + y * s, s + .6, s + .6); }
