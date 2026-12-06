@@ -149,7 +149,7 @@ let replaySource = 'live', importSequence = 0;
 const cam = { x: 15.5, y: 15.5, z: 1, tx: 15.5, ty: 15.5, tz: 1, hold: 0 };
 let particles = [], bubbles = [], bannerQ = [], bannerBusy = 0, veilFall = null, captionTimer = 0;
 const RT = () => !!R?.meta?.cfg?.realtime;
-const ypt = () => R?.meta?.cfg?.yearsPerTick || 1;
+const ypt = () => { const v = Number(R?.meta?.cfg?.yearsPerTick); return Number.isFinite(v) && v > 0 ? v : 1; };
 const when = (k) => (RT() ? `Y${k * ypt()}` : `T${k}`);
 const yearOf = (k) => (RT() ? `Year ${Math.round(k * ypt())}` : `Turn ${Math.round(k)}`);
 function seeded(seed) { let a = seed % 2147483647 || 1; return () => (a = (a * 16807) % 2147483647) / 2147483647; }
@@ -465,7 +465,7 @@ function showCaption(e) {
 }
 
 // ---------- panel ----------
-const relOf = (T, a, b) => T.rel[a < b ? `${a}-${b}` : `${b}-${a}`];
+const relOf = (T, a, b) => { const v = T.rel[a < b ? `${a}-${b}` : `${b}-${a}`]; return v === 'war' || v === 'alliance' ? v : 'peace'; };
 function drawBoard(k) {
   const T = R.turns[k], civs = R.meta.civs;
   const order = civs.map((c, i) => i).sort((a, b) => T.civs[b].score - T.civs[a].score);
@@ -474,7 +474,7 @@ function drawBoard(k) {
     const rels = T.veilOpen && s.alive ? civs.map((o, j) => (j === i || !T.civs[j].alive ? '' : `<span class="chip ${esc(relOf(T, i, j))}">${relOf(T, i, j) === 'war' ? 'war' : relOf(T, i, j) === 'alliance' ? 'allied' : 'peace'}: ${esc(T.civs[j].name)}</span>`)).join('') : '';
     const doc = [s.origin, ...Object.values(s.doctrines || {})].filter(Boolean).join(' · ');
     return `<div class="civ ${s.alive ? '' : 'dead'}"><div class="bar" style="background:${c.color}"></div>
-      <div class="head"><div class="cname">${esc(s.name)}</div>${s.motto ? `<div class="motto">“${esc(s.motto)}”</div>` : ''}<div class="cmodel">${esc(c.label)}${doc ? ` · ${esc(doc)}` : ''}${s.policy && s.policy !== 'balanced' ? ` · ${esc(s.policy.replace('_', ' '))}` : ''}</div></div>
+      <div class="head"><div class="cname">${esc(s.name)}</div>${s.motto ? `<div class="motto">“${esc(s.motto)}”</div>` : ''}<div class="cmodel">${esc(c.label)}${doc ? ` · ${esc(doc)}` : ''}${typeof s.policy === 'string' && s.policy && s.policy !== 'balanced' ? ` · ${esc(s.policy.replace('_', ' '))}` : ''}</div></div>
       <div class="cscore" style="color:${c.color}">${s.alive ? esc(s.score) : '✕'}</div>
       <div class="stats">${s.alive ? `<span><b>${esc(s.cities)}</b> cities</span><span><b>${esc(s.pop)}</b> people</span><span><b>${esc(s.units)}</b> soldiers</span><span><b>${esc(s.gold)}</b> gold</span><span>tech <b>${esc(s.tech)}</b></span>${s.kills !== undefined && (s.kills || s.losses) ? `<span>⚔ <b>${esc(s.kills)}</b> slain · <b>${esc(s.losses)}</b> lost</span>` : ''}` : '<span>Eliminated</span>'}</div>
       <div class="rels">${rels}</div></div>`;
@@ -587,9 +587,10 @@ $('file').onchange = async (e) => {
   e.target.value = ''; // allow retrying the same file
   const ticket = ++importSequence;
   try {
+    if (f.size > MAX_IMPORT_BYTES) throw new Error('Replay exceeds file size limit');
     const data = JSON.parse(await f.text());
     if (ticket !== importSequence) return;
-    if (!validReplay(data)) throw new Error('Invalid replay');
+    if (!validReplay(data) || data.turns.length > MAX_IMPORT_TURNS) throw new Error('Invalid replay or turn limit exceeded');
     replaySource = 'file'; // invalidate in-flight polls before rendering
     load(data, true);
     setPlay(data.turns.length > 1);
@@ -624,6 +625,9 @@ cv.addEventListener('pointerleave', () => { $('tip').hidden = true; });
 cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(), [wx, wy] = toWorld(e.clientX - r.left, e.clientY - r.top); const z = Math.max(.7, Math.min(5, cam.tz * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); cam.tx = wx - (wx - cam.x) * cam.z / z; cam.ty = wy - (wy - cam.y) * cam.z / z; cam.tz = z; cam.hold = 0; }, { passive: false });
 cv.addEventListener('dblclick', () => { cam.tx = cam.ty = (N - 1) / 2 + .5; cam.tz = 1; });
 
+// Local import resource limits; tune against legitimate long replay fixtures.
+const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
+const MAX_IMPORT_TURNS = 10000;
 // Structural sanity checks, not a comprehensive security validator.
 function validReplay(data) {
   const m = data?.meta;
