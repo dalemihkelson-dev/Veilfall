@@ -157,6 +157,7 @@ test('loopback adapter refuses remote hosts and posts OpenAI-compatible chat com
     assert.equal(player.usage.local, true);
     assert.equal(seen.length, 1);
     assert.equal(seen[0].url, 'http://127.0.0.1:11434/v1/chat/completions');
+    assert.equal(seen[0].opts.redirect, 'error');
     assert.equal(seen[0].opts.headers.authorization, undefined);
     assert.equal(seen[0].opts.headers.Authorization, undefined);
     const body = JSON.parse(seen[0].opts.body);
@@ -238,4 +239,23 @@ test('the default lineup is four local bots, and --rulers=free makes no network 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('local model refuses redirects and never falls back to a paid provider (synthetic responses)', async () => {
+  const mk = (res) => new LocalModelPlayer({ label: 'Local' }, {
+    baseUrl: 'http://127.0.0.1:11434/v1', model: 'veil-test', fetchImpl: async () => res,
+  });
+  for (const res of [
+    { ok: false, status: 307, headers: {}, json: async () => ({}) },
+    { ok: true, status: 200, redirected: true, json: async () => ({ choices: [{ message: { content: '{}' } }] }) },
+    { ok: false, status: 0, type: 'opaqueredirect', json: async () => ({}) },
+  ]) {
+    await assert.rejects(() => mk(res).decide('s', 'u'), /redirect.*refused.*does not fall back to a paid API/s);
+  }
+  let calls = 0;
+  const throwing = new LocalModelPlayer({ label: 'Local' }, {
+    baseUrl: 'http://127.0.0.1:11434/v1', model: 'm',
+    fetchImpl: async (u, o) => { calls++; assert.equal(o.redirect, 'error'); throw new TypeError('fetch failed: unexpected redirect'); },
+  });
+  await assert.rejects(() => throwing.decide('s', 'u'), /does not fall back to a paid API/);
 });
