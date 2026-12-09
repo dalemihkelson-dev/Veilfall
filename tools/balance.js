@@ -5,21 +5,25 @@
 //   node tools/balance.js                 # 40 matches, default rules
 //   node tools/balance.js --matches 100 --veil 25 --turns 80 --era1 8 --seed 1
 //   node tools/balance.js --json          # machine-readable output
+//   node tools/balance.js --json-out f.json   # text report, plus JSON of the same batch to f.json
+// A bot that throws fails the run (no silent empty orders), so unattended CI can trust the report.
 //   node tools/balance.js --war-weariness 1   # experimental rule (off by default)
 import { score, civCities } from '../src/engine.js';
 import { PRESETS, BotPlayer } from '../src/players.js';
 import { runMatch } from '../src/match.js';
 
-export async function playBotMatch({ seed, veilTurns = 25, maxTurns = 80, era1Turn = 8, warWeariness = 0 }) {
+export async function playBotMatch({ seed, veilTurns = 25, maxTurns = 80, era1Turn = 8, warWeariness = 0, makePlayer }) {
   const seats = ['A', 'B', 'C', 'D'].map((letter, i) => ({
     key: 'bot' + i, label: 'Bot ' + letter, model: 'heuristic', provider: 'bot', letter, color: '#999',
   }));
-  const players = seats.map((_, i) => new BotPlayer(PRESETS.bot, seed + i * 31));
+  const players = seats.map((_, i) => (makePlayer ? makePlayer(i, seed) : new BotPlayer(PRESETS.bot, seed + i * 31)));
   let s;
   const firstWar = { turn: null };
   const eliminated = [];
   await runMatch({ seed, players: seats, veilTurns, maxTurns, era1Turn, warWeariness }, players, {
     onStart: (ctx) => { s = ctx.s; },
+    // Treat any bot error as fatal: runMatch then rejects instead of substituting an empty order.
+    onPlayerError: (civ, err) => { err.message = `seed ${seed}, seat ${seats[civ.idx]?.letter ?? civ.idx}: ${err.message}`; return true; },
     onFrame: () => {
       if (firstWar.turn === null && s.wars.length) firstWar.turn = s.turn;
       s.civs.forEach((c) => { if (!c.alive && !eliminated.some((e) => e.idx === c.idx)) eliminated.push({ idx: c.idx, turn: s.turn }); });
@@ -69,9 +73,17 @@ function arg(name, def) { const i = process.argv.indexOf('--' + name); return i 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const matches = arg('matches', 40), seed0 = arg('seed', 1);
   const cfg = { veilTurns: arg('veil', 25), maxTurns: arg('turns', 80), era1Turn: arg('era1', 8), warWeariness: arg('war-weariness', 0) };
+  if (!Number.isInteger(matches) || matches < 1 || !Number.isInteger(seed0)) { console.error('--matches must be a positive integer and --seed an integer'); process.exit(2); }
   const results = [];
-  for (let i = 0; i < matches; i++) results.push(await playBotMatch({ seed: seed0 + i, ...cfg }));
+  for (let i = 0; i < matches; i++) {
+    const r = await playBotMatch({ seed: seed0 + i, ...cfg });
+    if (!(Number.isInteger(r.winner) && r.winner >= 0 && r.winner < 4) || !(r.turns >= 1 && r.turns <= cfg.maxTurns) || !r.scores?.every(Number.isFinite))
+      throw new Error(`invariant failed for seed ${seed0 + i}: ${JSON.stringify({ winner: r.winner, turns: r.turns, scores: r.scores })}`);
+    results.push(r);
+  }
   const sum = summarise(results);
+  const outIdx = process.argv.indexOf('--json-out');
+  if (outIdx > 0) (await import('node:fs')).writeFileSync(process.argv[outIdx + 1], JSON.stringify({ cfg, summary: sum, results }, null, 2) + '\n');
   if (process.argv.includes('--json')) { console.log(JSON.stringify({ cfg, summary: sum, results }, null, 2)); }
   else {
     console.log(`Veilfall balance report: ${matches} bot-only matches, seeds ${seed0}..${seed0 + matches - 1}, veil ${cfg.veilTurns}, turns ${cfg.maxTurns}, era1 ${cfg.era1Turn}${cfg.warWeariness ? `, war weariness ${cfg.warWeariness}` : ''}`);
