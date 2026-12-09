@@ -302,7 +302,8 @@ function draw(now) {
   // terrain
   if (gpu) {
     // the sun drifts slowly through the match so relief shadows move
-    if (!gpu.render({ ox, oy, scale: s, dpr, time: t, sunAz: 140 + 25 * Math.sin(pos * 0.05), sunEl: 34 + 8 * Math.cos(pos * 0.07) })) { gpu = null; $('gfx').hidden = true; }
+    // paused: water ripples at 20 fps and the kit skips frames where nothing changed (saves GPU)
+    if (!gpu.render({ ox, oy, scale: s, dpr, time: play ? t : Math.floor(t * 20) / 20, sunAz: 140 + 25 * Math.sin(pos * 0.05), sunEl: 34 + 8 * Math.cos(pos * 0.07) })) { gpu = null; $('gfx').hidden = true; }
   }
   if (!gpu) {
   ctx.fillStyle = '#061321'; ctx.fillRect(0, 0, W, H);

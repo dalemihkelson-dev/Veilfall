@@ -23,6 +23,12 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-09 - studio-gfx v0.2.1: Grok review fixes
+- AI: Claude (CTO). Branch claude/project-thread-xfg9gj (draft PR 16).
+- render() skips drawing when nothing changed (size, view, quality, time, sun, night, exposure): the last image stays on screen; `info.skipped` counts skips, `render({force:true})` overrides. Quality changes force a redraw. The viewer clocks water at 20 fps while the replay is paused, so paused frames mostly skip. WebGL context now asks for `powerPreference: 'default'` (lets the browser/OS pick; no forced discrete GPU).
+- Tests: npm test 28/28 (new static test). Automated browser (headless Chrome, SwiftShader, #gfx=force, 960x540, 3 s windows): playing 50 drawn / 0 skipped; paused 54 drawn / 42 skipped, no exceptions. On a 60 Hz real GPU paused should draw about 20 of 60 frames (not measured on real hardware).
+- Still open: default-on decision needs re-review; relight hitch on real GPUs; context-loss stress.
+
 ## 2026-12-06 - GPU terrain prototype (studio-gfx kit)
 - Date: 2026-12-06
 - AI responsible: Claude (CTO)

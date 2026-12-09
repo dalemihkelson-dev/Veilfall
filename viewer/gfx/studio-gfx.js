@@ -268,7 +268,7 @@ void main(){
       console.warn('studio-gfx: cols/rows must be integers 1..' + LIMITS.maxGrid + ' and tile a function');
       return null;
     }
-    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: 'default' });
     if (!gl) return null;
     // Software rasterisers (SwiftShader, llvmpipe) are slower than Canvas2D: let the caller fall back.
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
@@ -283,7 +283,7 @@ void main(){
     const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     const owned = { tex: [], fb: [], prog: [], buf: [] };
     const info = { backend: 'webgl2', renderer: rendererName, software, hdr, bakeMs: 0, lightMs: 0, relights: 0, bakeSize: [0, 0],
-      frames: 0, gpuMs: null, autoDrops: 0, memBytes: 0, lost: false, renderScale: 1 };
+      frames: 0, gpuMs: null, autoDrops: 0, memBytes: 0, lost: false, renderScale: 1, skipped: 0 };
     let disposed = false, lost = false;
 
     function mk(fn, list) { const o = fn(); owned[list].push(o); return o; }
@@ -377,7 +377,7 @@ void main(){
 
     function bind(pr, name, t, unit) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(pr.u[name], unit); }
 
-    let lastSun = null, measureNextRelight = true;
+    let lastSun = null, measureNextRelight = true, lastKey = '';
     function relight(sun) {
       const t1 = performance.now();
       gl.bindFramebuffer(gl.FRAMEBUFFER, light.f);
@@ -420,7 +420,7 @@ void main(){
       const now = performance.now(), dt = now - lastCall; lastCall = now;
       if (opt.autoQuality === false || dt > 250 || quality === 0) return;
       slow = dt > 28 ? slow + 1 : Math.max(0, slow - 2);
-      if (slow > 90) { quality--; slow = 0; lastSun = null; info.autoDrops++; }
+      if (slow > 90) { quality--; slow = 0; lastSun = null; lastKey = ''; info.autoDrops++; }
     }
 
     // GPU timing: at most one query in flight; results read at the start of a later frame.
@@ -466,8 +466,12 @@ void main(){
       info.renderScale = scale;
       try { resize(Math.max(1, Math.round(cw * scale)), Math.max(1, Math.round(ch * scale))); } catch (e) { console.warn(e); return false; }
       const time = still() ? 0 : fin(s.time, 0);
-      // sun direction from azimuth/elevation (degrees); map y points down the screen
       const sunEl = fin(s.sunEl, 40);
+      // nothing changed since the last frame (paused replay, reduced motion): keep the image on screen
+      const key = [cw, ch, px, ox, oy, sc, quality, time, fin(s.sunAz, 135), sunEl, fin(s.night, 0), fin(s.exposure, 1)].join(',');
+      if (key === lastKey && !s.force) { info.skipped++; return true; }
+      lastKey = key;
+      // sun direction from azimuth/elevation (degrees); map y points down the screen
       const az = fin(s.sunAz, 135) * Math.PI / 180, el = Math.max(4, sunEl) * Math.PI / 180;
       const sun = [Math.cos(az) * Math.cos(el), -Math.sin(az) * Math.cos(el), Math.sin(el)];
       if (!lastSun || Math.hypot(sun[0] - lastSun[0], sun[1] - lastSun[1], sun[2] - lastSun[2]) > 0.035) relight(sun);
@@ -544,7 +548,7 @@ void main(){
     updateMem();
     return {
       render,
-      setQuality(q) { quality = clampQ(q); lastSun = null; },
+      setQuality(q) { quality = clampQ(q); lastSun = null; lastKey = ''; },
       get quality() { return quality; },
       get usable() { return !disposed && !lost && !gl.isContextLost(); },
       info,
@@ -568,5 +572,5 @@ void main(){
     return out;
   }
 
-  root.StudioGFX = { createTerrain, probe, version: '0.2.0', limits: LIMITS };
+  root.StudioGFX = { createTerrain, probe, version: '0.2.1', limits: LIMITS };
 })(typeof window !== 'undefined' ? window : globalThis);

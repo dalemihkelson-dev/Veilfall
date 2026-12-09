@@ -69,3 +69,10 @@ test('one GPU timer query in flight, reduced motion and context loss handled, di
 test('kit makes no network requests and stores nothing', () => {
   for (const bad of ['fetch(', 'XMLHttpRequest', 'localStorage', 'import(', 'http://', 'https://']) assert.ok(!kit.includes(bad), bad);
 });
+
+test('idle frames are skipped and the GPU choice is left to the browser', () => {
+  assert.match(kit, /powerPreference: 'default'/, 'no forced discrete GPU (battery, hybrid laptops)');
+  assert.match(kit, /if \(key === lastKey && !s\.force\) \{ info\.skipped\+\+; return true; \}/);
+  assert.match(kit, /setQuality\(q\) \{[^}]*lastKey = '';/, 'quality change forces a redraw');
+  assert.match(html, /time: play \? t : Math\.floor\(t \* 20\) \/ 20/, 'paused replay animates water at 20 fps');
+});
