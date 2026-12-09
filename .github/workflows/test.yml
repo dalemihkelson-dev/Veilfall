@@ -1,17 +1,40 @@
 name: test
+# Unit tests plus a seeded bot-only balance run (no network, no model calls, $0).
+# Results: job summary and the "veilfall-balance-<sha>" artifact. Nothing is published.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
           cache: npm
+      - name: Workflow guard (pinned actions, least privilege, no publishing)
+        run: node tools/ci-guard.mjs | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm ci
       - run: npm test
+      - name: Balance simulation (40 seeded bot-only matches)
+        run: |
+          mkdir -p out
+          node tools/balance.js --matches 40 --seed 1 | tee out/balance.txt
+          node tools/balance.js --matches 40 --seed 1 --json > out/balance.json
+          { echo "### Veilfall balance (bot-only, seeds 1..40)"; echo; echo '```'; cat out/balance.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: veilfall-balance-${{ github.sha }}
+          path: out/
+          retention-days: 14
