@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - name: Workflow guard (pinned actions, least privilege, no publishing)
+      - name: Workflow lint (pinned actions, least privilege, no publishing)
         run: node tools/ci-guard.mjs | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm ci
       - run: npm test

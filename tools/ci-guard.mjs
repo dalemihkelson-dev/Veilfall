@@ -1,5 +1,9 @@
-// Studio workflow guard: static security checks for .github/workflows/*.yml.
-// Node 22+, no dependencies. Same file is used in every studio repo; keep it generic.
+// Studio workflow lint: static checks for .github/workflows/*.yml.
+// Node 20+, no dependencies. Same file is used in every studio repo; keep it generic.
+// This is a LINT that catches common mistakes, NOT a security boundary: line-based regexes
+// can miss other YAML spellings (flow maps, anchors) and indirect execution (a script that
+// publishes). The real controls are repo settings (read-only default token, environments
+// with required reviewers, who may push tags) plus human/independent review of workflow diffs.
 //
 //   node tools/ci-guard.mjs [repo-root]
 //
@@ -48,7 +52,7 @@ for (const f of files) {
   });
 }
 
-const md = [`### Workflow guard ${problems.length ? '❌ FAILED' : '✅ OK'}`, '',
+const md = [`### Workflow lint ${problems.length ? '❌ FAILED' : '✅ OK'}`, '',
   `- Workflows checked: ${files.join(', ') || 'none'}`,
   `- Publishing allowed in: ${allow.join(', ') || 'none'}`,
   ...problems.map(p => `- ❌ ${p}`), ''].join('\n');
