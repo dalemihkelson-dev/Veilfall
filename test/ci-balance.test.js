@@ -22,6 +22,14 @@ test('offline guard blocks fetch, sockets, DNS and child processes', () => {
   }
 });
 
+test('a caught blocked attempt still fails the run', () => {
+  const r = node(['--import', './tools/no-network.mjs', '--input-type=module', '-e',
+    "try { await fetch('https://example.com') } catch {} console.log('carried on')"]);
+  assert.match(r.stdout, /carried on/);
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /1 blocked attempt\(s\): fetch/);
+});
+
 test('guarded balance run passes the gate; broken output fails it', () => {
   const out = join(dir, 'b.json');
   const run = node(['--import', './tools/no-network.mjs', 'tools/balance.js', '--matches', '3', '--seed', '1', '--json-out', out], { BALANCE_COMMIT: 'test' });
@@ -32,6 +40,8 @@ test('guarded balance run passes the gate; broken output fails it', () => {
     'wrong count': [out, '4', '1'],
     'missing file': [join(dir, 'nope.json'), '3', '1'],
   };
+  assert.equal(node(['tools/check-balance.mjs', out, '3', '1', 'test']).status, 0, 'expected commit matches');
+  bad['wrong commit'] = [out, '3', '1', 'other'];
   for (const [name, args] of Object.entries(bad)) assert.notEqual(node(['tools/check-balance.mjs', ...args]).status, 0, name);
   const mutations = {
     'duplicate seed': (j) => { j.results[1].seed = j.results[0].seed; },
@@ -39,6 +49,8 @@ test('guarded balance run passes the gate; broken output fails it', () => {
     'three scores': (j) => { j.results[0].scores.pop(); },
     'turns over limit': (j) => { j.results[0].turns = j.cfg.maxTurns + 1; },
     'summary mismatch': (j) => { j.summary.seatWins[0] += 1; },
+    'same total, wrong seats': (j) => { const w = j.summary.seatWins, a = w.findIndex(x => x > 0); w[a]--; w[(a + 1) % 4]++; },
+    'negative runtime': (j) => { j.meta.runtimeMs = -1; },
     'no meta': (j) => { delete j.meta; },
   };
   for (const [name, mutate] of Object.entries(mutations)) {

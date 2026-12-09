@@ -1,6 +1,6 @@
 name: test
-# Unit tests plus a seeded bot-only balance run under an offline guard (no network, no
-# child processes, so no model calls; $0). On PRs the job runs on the exact head and on
+# Unit tests plus a seeded bot-only balance run under an offline guard (defence in depth:
+# blocks and counts network and child-process attempts, so no model calls; $0). On PRs the job runs on the exact head and on
 # the merge with current main. Correctness gate: tools/check-balance.mjs. Balance numbers
 # themselves are a trend report, not a pass/fail gate.
 # Results: job summary and the "veilfall-balance-<head sha>" artifact (public repo: any
@@ -46,7 +46,7 @@ jobs:
           mkdir -p out
           export BALANCE_COMMIT="$(git rev-parse HEAD)"
           node --import ./tools/no-network.mjs tools/balance.js --matches 40 --seed 1 --json-out out/balance.json | tee out/balance.txt
-          node tools/check-balance.mjs out/balance.json 40 1
+          node tools/check-balance.mjs out/balance.json 40 1 "$BALANCE_COMMIT"
           { echo "### Veilfall balance (${{ matrix.target }}, bot-only, offline guard, seeds 1..40)"; echo
             echo "Commit \`$BALANCE_COMMIT\`, $(node -p "const m=require('./out/balance.json').meta; m.node + ', ' + m.runtimeMs + ' ms'")"; echo
             echo '```'; cat out/balance.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

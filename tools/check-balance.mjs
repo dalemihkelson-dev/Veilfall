@@ -1,7 +1,7 @@
 // Correctness gate for a balance JSON (separate from balance trends, which are only reported).
-//   node tools/check-balance.mjs out/balance.json <matches> <seed0>
+//   node tools/check-balance.mjs out/balance.json <matches> <seed0> [expected-commit]
 import { readFileSync } from 'node:fs';
-const [file, n, s0] = process.argv.slice(2);
+const [file, n, s0, expectCommit] = process.argv.slice(2);
 const want = Number(n), seed0 = Number(s0);
 const errs = [];
 let j;
@@ -20,7 +20,12 @@ res.forEach(r => {
 });
 const sum = j?.summary;
 if (!sum || sum.matches !== want) errs.push('summary.matches does not match');
-if (!Array.isArray(sum?.seatWins) || sum.seatWins.reduce((a, b) => a + b, 0) !== want) errs.push('summary.seatWins does not add up');
-if (!j?.meta?.commit || !j?.meta?.node) errs.push('meta (commit, node, runtime) missing');
+const wins = [0, 0, 0, 0]; res.forEach(r => { if (wins[r.winner] !== undefined) wins[r.winner]++; });
+if (!Array.isArray(sum?.seatWins) || sum.seatWins.length !== 4 || sum.seatWins.some((w, i) => w !== wins[i]))
+  errs.push(`summary.seatWins ${JSON.stringify(sum?.seatWins)} != winners recount ${JSON.stringify(wins)}`);
+const meta = j?.meta;
+if (!meta?.commit || !meta?.node) errs.push('meta (commit, node) missing');
+if (!(Number.isFinite(meta?.runtimeMs) && meta.runtimeMs >= 0)) errs.push(`meta.runtimeMs not a finite non-negative number: ${meta?.runtimeMs}`);
+if (expectCommit && meta?.commit !== expectCommit) errs.push(`meta.commit ${meta?.commit} != expected ${expectCommit}`);
 if (errs.length) { console.error('check-balance FAILED:\n- ' + errs.slice(0, 20).join('\n- ')); process.exit(1); }
 console.log(`check-balance OK: ${want} matches, seeds ${seed0}..${seed0 + want - 1}`);
