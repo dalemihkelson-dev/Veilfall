@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node civ.js",
     "demo": "node civ.js --stand-in --bots-only --no-save",
-    "test": "node --test"
+    "test": "node --require ./tools/test-support/no-model-calls.cjs --test"
   },
   "engines": { "node": ">=20" },
   "dependencies": {
