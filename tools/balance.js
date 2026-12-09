@@ -74,6 +74,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const matches = arg('matches', 40), seed0 = arg('seed', 1);
   const cfg = { veilTurns: arg('veil', 25), maxTurns: arg('turns', 80), era1Turn: arg('era1', 8), warWeariness: arg('war-weariness', 0) };
   if (!Number.isInteger(matches) || matches < 1 || !Number.isInteger(seed0)) { console.error('--matches must be a positive integer and --seed an integer'); process.exit(2); }
+  const t0 = Date.now();
   const results = [];
   for (let i = 0; i < matches; i++) {
     const r = await playBotMatch({ seed: seed0 + i, ...cfg });
@@ -82,9 +83,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     results.push(r);
   }
   const sum = summarise(results);
+  // Commit comes from the environment (CI sets BALANCE_COMMIT) so this tool needs no child process.
+  const meta = { commit: process.env.BALANCE_COMMIT || 'local', node: process.version, runtimeMs: Date.now() - t0, seeds: [seed0, seed0 + matches - 1] };
   const outIdx = process.argv.indexOf('--json-out');
-  if (outIdx > 0) (await import('node:fs')).writeFileSync(process.argv[outIdx + 1], JSON.stringify({ cfg, summary: sum, results }, null, 2) + '\n');
-  if (process.argv.includes('--json')) { console.log(JSON.stringify({ cfg, summary: sum, results }, null, 2)); }
+  if (outIdx > 0) (await import('node:fs')).writeFileSync(process.argv[outIdx + 1], JSON.stringify({ meta, cfg, summary: sum, results }, null, 2) + '\n');
+  if (process.argv.includes('--json')) { console.log(JSON.stringify({ meta, cfg, summary: sum, results }, null, 2)); }
   else {
     console.log(`Veilfall balance report: ${matches} bot-only matches, seeds ${seed0}..${seed0 + matches - 1}, veil ${cfg.veilTurns}, turns ${cfg.maxTurns}, era1 ${cfg.era1Turn}${cfg.warWeariness ? `, war weariness ${cfg.warWeariness}` : ''}`);
     console.log(`Seat wins A/B/C/D: ${sum.seatWins.join(' / ')}  (${sum.seatWinPct.join(' / ')}); seat bias ${sum.seatBias}`);

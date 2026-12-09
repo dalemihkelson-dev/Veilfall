@@ -1,6 +1,10 @@
 name: test
-# Unit tests plus a seeded bot-only balance run (no network, no model calls, $0).
-# Results: job summary and the "veilfall-balance-<sha>" artifact. Nothing is published.
+# Unit tests plus a seeded bot-only balance run under an offline guard (no network, no
+# child processes, so no model calls; $0). On PRs the job runs on the exact head and on
+# the merge with current main. Correctness gate: tools/check-balance.mjs. Balance numbers
+# themselves are a trend report, not a pass/fail gate.
+# Results: job summary and the "veilfall-balance-<head sha>" artifact (public repo: any
+# signed-in GitHub user can download it). Nothing is published.
 on:
   push:
     branches: [main]
@@ -15,11 +19,19 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ github.event_name == 'pull_request' && fromJSON('["head","merge"]') || fromJSON('["head"]') }}
+    name: test (${{ matrix.target }})
+    defaults:
+      run:
+        shell: bash  # explicit: bash -eo pipefail, so a failure before `| tee` fails the step
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Build the exact PR head commit (not GitHub's merge preview), so artifacts name a real branch SHA.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # head: exact PR head commit (names the artifact). merge: PR merged into current main.
+          ref: ${{ matrix.target == 'merge' && github.sha || github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -32,10 +44,16 @@ jobs:
       - name: Balance simulation (40 seeded bot-only matches)
         run: |
           mkdir -p out
-          node tools/balance.js --matches 40 --seed 1 --json-out out/balance.json | tee out/balance.txt
-          { echo "### Veilfall balance (bot-only, seeds 1..40)"; echo; echo '```'; cat out/balance.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          export BALANCE_COMMIT="$(git rev-parse HEAD)"
+          node --import ./tools/no-network.mjs tools/balance.js --matches 40 --seed 1 --json-out out/balance.json | tee out/balance.txt
+          node tools/check-balance.mjs out/balance.json 40 1
+          { echo "### Veilfall balance (${{ matrix.target }}, bot-only, offline guard, seeds 1..40)"; echo
+            echo "Commit \`$BALANCE_COMMIT\`, $(node -p "const m=require('./out/balance.json').meta; m.node + ', ' + m.runtimeMs + ' ms'")"; echo
+            echo '```'; cat out/balance.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.target == 'head'
         with:
           name: veilfall-balance-${{ github.event.pull_request.head.sha || github.sha }}
           path: out/
           retention-days: 14
+          if-no-files-found: error
