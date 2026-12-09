@@ -16,3 +16,14 @@ test('balance report plays bot matches to a finish and summarises them', async (
   assert.equal(sum.matches, 3);
   assert.equal(sum.seatWins.reduce((a, b) => a + b, 0), 3);
 });
+
+test('balance report fails loudly when a bot throws (no silent empty orders)', async () => {
+  const { PRESETS, BotPlayer } = await import('../src/players.js');
+  const makePlayer = (i, seed) => {
+    const bot = new BotPlayer(PRESETS.bot, seed + i * 31);
+    if (i !== 2) return bot;
+    let calls = 0;
+    return { decide: (...a) => { if (++calls === 3) throw new Error('injected bot failure'); return bot.decide(...a); } };
+  };
+  await assert.rejects(playBotMatch({ seed: 5, makePlayer }), /seed 5, seat C: injected bot failure/);
+});
