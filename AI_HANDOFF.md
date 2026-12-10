@@ -23,6 +23,13 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-10 - studio-gfx v0.2.2: ChatGPT follow-up review of dd3375e
+- AI: Claude (CTO). Branch claude/project-thread-xfg9gj (draft PR 16).
+- GPU terrain is now opt-in (`#gfx=on`, or `#gfx=force` for software); default stays Canvas2D. resize() is transactional (new targets built first, freed on failure, old kept). lastKey is set only after a frame finishes. Viewer disposes the kit when render() returns false. Reduced motion stops the Canvas2D water shimmer.
+- Skip safety: with preserveDrawingBuffer:false a WebGL canvas is only re-presented after it is drawn to, so the last frame stays on screen; size is in the key (resize clears the buffer and redraws).
+- Tests: npm test 36/36, incl. new behavioural tests on a fake WebGL2 context (skip/redraw on time, resize, force, quality; failed resize leaks nothing and recovers). Automated browser (SwiftShader, #gfx=force): no exceptions, paused frames skip.
+- Open: RTX vs Radeon same-replay comparison (whole-viewer frame time, cold bake, idle power) needs Dale's laptop.
+
 ## 2026-12-09 - studio-gfx v0.2.1: Grok review fixes
 - AI: Claude (CTO). Branch claude/project-thread-xfg9gj (draft PR 16).
 - render() skips drawing when nothing changed (size, view, quality, time, sun, night, exposure): the last image stays on screen; `info.skipped` counts skips, `render({force:true})` overrides. Quality changes force a redraw. The viewer clocks water at 20 fps while the replay is paused, so paused frames mostly skip. WebGL context now asks for `powerPreference: 'default'` (lets the browser/OS pick; no forced discrete GPU).

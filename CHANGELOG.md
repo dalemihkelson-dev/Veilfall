@@ -3,7 +3,7 @@
 User-visible changes to Veilfall, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
-- GPU terrain in the viewer (studio-gfx kit, WebGL2): lit relief with soft sun shadows, snowy peaks, animated water with shore foam and caustics, drifting cloud shadows, bloom and AgX tonemapping. Falls back to the Canvas2D map with no WebGL2, on software renderers, or with `#gfx=off` (`#gfx=force` allows software for testing).
+- GPU terrain in the viewer (studio-gfx kit, WebGL2): lit relief with soft sun shadows, snowy peaks, animated water with shore foam and caustics, drifting cloud shadows, bloom and AgX tonemapping. Opt-in for now with `#gfx=on` (`#gfx=force` also allows software renderers, for testing); otherwise, with no WebGL2 or on software renderers the Canvas2D map draws.
 - Experimental war weariness rule (`warWeariness`, off by default; `tools/balance.js --war-weariness k`). Default matches and replays unchanged.
 - Optional Golden Sun settlement art in the viewer: two population tiers, explicit per-player mapping (`--art`, or `#art=` for old replays), procedural cities kept as the fallback.
 - Keep imported replays separate from live polling, reset timeline and transient effects on replay changes, and preserve native keyboard controls. Reject structurally incomplete replay files.

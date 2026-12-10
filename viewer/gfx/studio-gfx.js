@@ -396,15 +396,17 @@ void main(){
     }
 
     let scene = null, b1 = null, b2 = null, b3 = null, W = 0, Hh = 0;
+    // Transactional: build the new targets first; on failure free them and keep the old ones.
     function resize(w, h) {
       if (w === W && h === Hh) return;
+      const made = [];
+      try {
+        made.push(mkTarget(w, h, hdr));
+        for (const sh of [1, 2, 3]) made.push(mkTarget(Math.max(1, w >> sh), Math.max(1, h >> sh), hdr));
+      } catch (e) { made.forEach(freeTarget); throw e; }
       for (const r of [scene, b1, b2, b3]) freeTarget(r);
-      scene = b1 = b2 = b3 = null;
+      [scene, b1, b2, b3] = made;
       W = w; Hh = h;
-      scene = mkTarget(w, h, hdr);
-      b1 = mkTarget(Math.max(1, w >> 1), Math.max(1, h >> 1), hdr);
-      b2 = mkTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), hdr);
-      b3 = mkTarget(Math.max(1, w >> 3), Math.max(1, h >> 3), hdr);
       updateMem();
     }
     function updateMem() {
@@ -469,8 +471,10 @@ void main(){
       const sunEl = fin(s.sunEl, 40);
       // nothing changed since the last frame (paused replay, reduced motion): keep the image on screen
       const key = [cw, ch, px, ox, oy, sc, quality, time, fin(s.sunAz, 135), sunEl, fin(s.night, 0), fin(s.exposure, 1)].join(',');
+      // Safe with preserveDrawingBuffer:false: a canvas is only re-presented after it is drawn to, so
+      // the last presented frame stays on screen (WebGL spec 2.2); size is part of the key.
       if (key === lastKey && !s.force) { info.skipped++; return true; }
-      lastKey = key;
+      lastKey = '';
       // sun direction from azimuth/elevation (degrees); map y points down the screen
       const az = fin(s.sunAz, 135) * Math.PI / 180, el = Math.max(4, sunEl) * Math.PI / 180;
       const sun = [Math.cos(az) * Math.cos(el), -Math.sin(az) * Math.cos(el), Math.sin(el)];
@@ -524,6 +528,7 @@ void main(){
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (started) gl.endQuery(timer.TIME_ELAPSED_EXT);
       info.frames++;
+      lastKey = key;
       return true;
     }
 
@@ -572,5 +577,5 @@ void main(){
     return out;
   }
 
-  root.StudioGFX = { createTerrain, probe, version: '0.2.1', limits: LIMITS };
+  root.StudioGFX = { createTerrain, probe, version: '0.2.2', limits: LIMITS };
 })(typeof window !== 'undefined' ? window : globalThis);

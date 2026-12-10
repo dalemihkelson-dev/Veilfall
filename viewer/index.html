@@ -219,14 +219,16 @@ function buildTerrain() {
 }
 
 // ---------- GPU terrain (studio-gfx): lit relief, soft shadows, animated water, bloom ----------
-// Optional: needs WebGL2 and gfx/studio-gfx.js next to this page. #gfx=off (or a missing file,
-// no WebGL2, a shader error) keeps the Canvas2D terrain above, so the replay always draws.
+// Optional and opt-in (#gfx=on): needs WebGL2 and gfx/studio-gfx.js next to this page. Without it (or a
+// missing file, no WebGL2, a shader error) the Canvas2D terrain above draws, so the replay always works.
 const GPU_TILE = {
   '~': { h: -0.5 }, '.': { h: 0.12 }, f: { h: 0.17, forest: 1 }, h: { h: 0.28, rock: 0.5 },
   d: { h: 0.1, dry: 1 }, '^': { h: 0.55, rock: 1, snow: 1 }, '*': { h: 0.14, dry: 0.5, glow: 1 },
 };
 let gpu = null;
-function gpuWanted() { return !/(?:^#|&)gfx=off\b/.test(location.hash || '') && !!window.StudioGFX; }
+const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+// opt-in while the GPU terrain is a draft: #gfx=on (hardware only) or #gfx=force (also software)
+function gpuWanted() { return /(?:^#|&)gfx=(?:on|force)\b/.test(location.hash || '') && !!window.StudioGFX; }
 function setupGpuTerrain() {
   if (gpu) { gpu.dispose(); gpu = null; }
   const el = $('gfx'); el.hidden = true;
@@ -303,15 +305,17 @@ function draw(now) {
   if (gpu) {
     // the sun drifts slowly through the match so relief shadows move
     // paused: water ripples at 20 fps and the kit skips frames where nothing changed (saves GPU)
-    if (!gpu.render({ ox, oy, scale: s, dpr, time: play ? t : Math.floor(t * 20) / 20, sunAz: 140 + 25 * Math.sin(pos * 0.05), sunEl: 34 + 8 * Math.cos(pos * 0.07) })) { gpu = null; $('gfx').hidden = true; }
+    if (!gpu.render({ ox, oy, scale: s, dpr, time: play ? t : Math.floor(t * 20) / 20, sunAz: 140 + 25 * Math.sin(pos * 0.05), sunEl: 34 + 8 * Math.cos(pos * 0.07) })) { gpu.dispose(); gpu = null; $('gfx').hidden = true; }
   }
   if (!gpu) {
   ctx.fillStyle = '#061321'; ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(terrainCv, ox, oy, N * s, N * s);
-  // water shimmer
+  // water shimmer (not with reduced motion)
+  if (!reduceMotion.matches) {
   ctx.strokeStyle = 'rgba(190,225,255,.22)'; ctx.lineWidth = Math.max(1, s * .05);
   for (const [x, y, ph] of waterTiles) { const a = Math.sin(t * 1.3 + ph); if (a < .55) continue; const [sx, sy] = toScreen(x + .2 + (a - .55) * .6, y + .5 + Math.sin(ph) * .2); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + s * .3, sy); ctx.stroke(); }
+  }
   }
   // territory
   const fd = frameData(k);
