@@ -59,7 +59,14 @@ export class LocalModelPlayer {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(this.timeoutMs),
+          // Never follow redirects: a loopback server could bounce us to a remote (billable) host.
+          redirect: 'error',
         });
+        if ((res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect' || res.redirected) {
+          const err = new Error(`Local model at ${this.baseUrl} tried to redirect; redirects are refused. This mode does not fall back to a paid API.`);
+          err.fatal = true;
+          throw err;
+        }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           const msg = data.error?.message || res.statusText || `HTTP ${res.status}`;
