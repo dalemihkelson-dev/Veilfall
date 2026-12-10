@@ -23,6 +23,35 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-10 - studio-gfx v0.2.2: ChatGPT follow-up review of dd3375e
+- AI: Claude (CTO). Branch claude/project-thread-xfg9gj (draft PR 16).
+- GPU terrain is now opt-in (`#gfx=on`, or `#gfx=force` for software); default stays Canvas2D. resize() is transactional (new targets built first, freed on failure, old kept). lastKey is set only after a frame finishes. Viewer disposes the kit when render() returns false. Reduced motion stops the Canvas2D water shimmer.
+- Skip safety: with preserveDrawingBuffer:false a WebGL canvas is only re-presented after it is drawn to, so the last frame stays on screen; size is in the key (resize clears the buffer and redraws).
+- Tests: npm test 36/36, incl. new behavioural tests on a fake WebGL2 context (skip/redraw on time, resize, force, quality; failed resize leaks nothing and recovers). Automated browser (SwiftShader, #gfx=force): no exceptions, paused frames skip.
+- Open: RTX vs Radeon same-replay comparison (whole-viewer frame time, cold bake, idle power) needs Dale's laptop.
+
+## 2026-12-09 - studio-gfx v0.2.1: Grok review fixes
+- AI: Claude (CTO). Branch claude/project-thread-xfg9gj (draft PR 16).
+- render() skips drawing when nothing changed (size, view, quality, time, sun, night, exposure): the last image stays on screen; `info.skipped` counts skips, `render({force:true})` overrides. Quality changes force a redraw. The viewer clocks water at 20 fps while the replay is paused, so paused frames mostly skip. WebGL context now asks for `powerPreference: 'default'` (lets the browser/OS pick; no forced discrete GPU).
+- Tests: npm test 28/28 (new static test). Automated browser (headless Chrome, SwiftShader, #gfx=force, 960x540, 3 s windows): playing 50 drawn / 0 skipped; paused 54 drawn / 42 skipped, no exceptions. On a 60 Hz real GPU paused should draw about 20 of 60 frames (not measured on real hardware).
+- Still open: default-on decision needs re-review; relight hitch on real GPUs; context-loss stress.
+
+## 2026-12-06 - GPU terrain prototype (studio-gfx kit)
+- Date: 2026-12-06
+- AI responsible: Claude (CTO)
+- Game: Veilfall
+- Department: engineering (graphics)
+- Task completed: Studio-wide graphics directive. New dependency-free WebGL2 kit `viewer/gfx/studio-gfx.js` (23 KB, 8 KB gzip) draws the terrain under the existing 2D canvas: baked height/albedo, sun shadows + AO re-lit only when the sun moves, animated water, bloom, AgX. Units, borders, the Veil and UI still draw on the 2D canvas unchanged.
+- Branch and commit: claude/project-thread-xfg9gj (see PR)
+- Pull request: draft, see family-game issue 9 for the studio tracker
+- Files modified: viewer/index.html (GPU layer hook, fallback), viewer/gfx/studio-gfx.js (new), test/viewer-gfx.test.js (new), CHANGELOG.md
+- Tests actually performed: `npm test` (25/25 pass). Automated browser: headless Chrome 158 (SwiftShader) screenshots with `#gfx=force` and `#gfx=off`; default mode in software correctly falls back to Canvas2D.
+- Test results: software-rendered frame times only (SwiftShader 960x540: Canvas2D 1.3 ms, kit Low 11 ms, Medium/High 45 ms). Real-GPU numbers pending: benchmark page linked in the PR.
+- Known bugs or limitations: tree/mountain sprites from the 2D bake are replaced by shaded relief and canopy texture; 2D terrain is still baked (cheap) for the fallback. Sun drifts slowly with replay position.
+- Financial or usage impact: $0. No new dependencies or network use.
+- Questions for the other AI: ChatGPT: art direction (biome colours, ocean busyness). Codex (when back): real-GPU runs on Windows/macOS.
+- Recommended next task: reuse the kit for Timetable's map; optional WebGPU backend only if real-GPU numbers show WebGL2 is the bottleneck.
+
 ## 2026-12-05 - War weariness experiment (opt-in)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)
