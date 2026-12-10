@@ -258,4 +258,13 @@ test('local model refuses redirects and never falls back to a paid provider (syn
     fetchImpl: async (u, o) => { calls++; assert.equal(o.redirect, 'error'); throw new TypeError('fetch failed: unexpected redirect'); },
   });
   await assert.rejects(() => throwing.decide('s', 'u'), /does not fall back to a paid API/);
+  assert.ok(calls >= 1 && calls <= 2, `bounded attempts, got ${calls}`);
+  assert.equal(throwing.usage.calls, 0);
+  assert.equal(throwing.usage.local, true);
+});
+
+test('real loopback redirects (301/302/303/307/308) never reach the destination listener', () => {
+  const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'tools', 'test-support', 'redirect-loopback.mjs')], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /ok 301,302,303,307,308/);
 });
