@@ -70,16 +70,22 @@ node civ.js --turn-based --turns 60 --veil 20    # classic turn-based mode
 node civ.js --no-narrator --no-reactions         # fewer calls
 node civ.js --bots-only                          # refuse to start if any seat is not a bot (safety: no model calls)
 node civ.js --no-save                            # don't write anything to matches/
+node civ.js --stand-in --bots-only --art opus=golden-sun   # optional settlement art for one player (viewer only)
 ```
+
+Settlement art is optional and only changes how the viewer draws cities. `--art key=art` stores the art key for that player in the replay; for an older replay add `#art=<player key>:golden-sun` to the viewer URL (`#art=off` turns all art off). Cities with fewer than 6 people use the small Golden Sun town, 6 or more use the walled city. Unmapped players, low zoom and missing image files keep the procedural cities. See `viewer/art/PROVENANCE.md`.
 
 ### Balance report (free)
 
 ```bash
 node tools/balance.js --matches 60               # bot-only matches, turn-based; prints seat win rates, how games end, length, margins
 node tools/balance.js --veil 20 --turns 60 --json
+node tools/balance.js --matches 100 --war-weariness 2   # experimental rule, off by default
 ```
 
 It plays seeded matches with scripted bots only (no network, no model calls), so use it to check a rules change before any real match.
+
+**War weariness (experimental, off by default).** `warWeariness: k` in the game config: each turn a realm's weariness decays 10% and grows by its active wars plus half its conquered cities; production and gold fall by k% per point, at most 40%. Food is untouched. Not yet shown to AI players and not available from `civ.js`; it is a balance-tool experiment until adopted.
 
 Every match is saved to `matches/<id>/replay.json` after each turn. The viewer (`viewer/index.html`) shows the map, scoreboard, relations, a chronicle of events, every message (private ones marked), and each AI's "thoughts" and private notes per turn. It can also load any replay file.
 

@@ -86,7 +86,7 @@ const CITY_NAMES = [
 
 export const relKey = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 
-export function createGame({ seed = 1, veilTurns = 25, maxTurns = 80, era1Turn = 8, talkDuringVeil = false, realtime = false, yearsPerTick = 1, players }) {
+export function createGame({ seed = 1, veilTurns = 25, maxTurns = 80, era1Turn = 8, talkDuringVeil = false, realtime = false, yearsPerTick = 1, warWeariness = 0, players }) {
   const rng = mulberry32(seed);
   const map = generateMap(rng);
   const state = {
@@ -96,6 +96,8 @@ export function createGame({ seed = 1, veilTurns = 25, maxTurns = 80, era1Turn =
       proposalTicks: realtime ? 12 : 3, sabotageCooldown: realtime ? 10 : 3, doctrineGrace: realtime ? 12 : 0,
       disasterChance: realtime ? 0.012 : 0.04, revoltChance: realtime ? 0.02 : 0.06,
       rocketCooldown: realtime ? 25 : 8,
+      // experimental, off by default (0): see warWearinessTick
+      ...(warWeariness > 0 ? { warWeariness } : {}),
     },
     wars: [],
     turn: 0, map, rng, nextId: 1,
@@ -405,12 +407,27 @@ function cityYields(s, city) {
   if (city.buildings.includes('market')) gold += 3;
   if (civ.doctrines[1] === 'growth') food += 1;
   if (city.isCapital && city.originalOwner === city.owner) { prod += 1; gold += 2; }
+  if (s.cfg.warWeariness && civ.weary) { const m = wearyMult(s, civ); prod = Math.round(prod * m); gold = Math.round(gold * m); }
   if (civ.policy === 'high_tax') { gold = Math.round(gold * 1.6); food -= 1; }
   else if (civ.policy === 'low_tax') { gold = Math.floor(gold * 0.5); food += 1; }
   else if (civ.policy === 'war_economy') { gold = Math.floor(gold * 0.6); if (UNITS[city.build]) prod += 2; }
   return { food, prod, gold, need: city.pop * 2 };
 }
 export { cityYields };
+
+// Experimental war weariness (cfg.warWeariness = strength, 0 = off). Each turn a civ's weariness decays 10%
+// and grows by its active wars plus half its conquered cities; production and gold drop by
+// strength * 1% per point, at most 40%. Deterministic, uses no rng. Steady state = 10 x (wars + conquered/2).
+export function warWearinessTick(s) {
+  if (!s.cfg.warWeariness) return;
+  for (const civ of s.civs) {
+    if (!civ.alive) continue;
+    const wars = s.civs.filter((o) => o.alive && o.idx !== civ.idx && relation(s, civ.idx, o.idx) === 'war').length;
+    const conquered = civCities(s, civ.idx).filter((c) => c.originalOwner !== civ.idx).length;
+    civ.weary = Math.round(((civ.weary || 0) * 0.9 + wars + conquered * 0.5) * 100) / 100;
+  }
+}
+export function wearyMult(s, civ) { return 1 - Math.min(0.4, 0.01 * s.cfg.warWeariness * (civ.weary || 0)); }
 
 export function growthThreshold(s, city) {
   const t = 6 + 3 * city.pop;
@@ -721,6 +738,7 @@ export function resolveTurn(s, orders) {
   }
   recomputeTerritory(s);
 
+  warWearinessTick(s);
   // 10. cities: growth, production, gold
   for (const city of s.cities) {
     const civ = s.civs[city.owner];
