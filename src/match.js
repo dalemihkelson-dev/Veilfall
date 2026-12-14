@@ -124,7 +124,8 @@ export async function runMatch(cfg, players, opts = {}) {
       s.turn++;
       const decisions = ready.map((d) => d);
       ready.fill(null);
-      resolveTurn(s, decisions);
+      const applied = structuredClone(decisions);
+      resolveTurn(s, applied);
       record(decisions);
     }
   } else {
@@ -143,7 +144,8 @@ export async function runMatch(cfg, players, opts = {}) {
         }
       }));
       if (fatal) break;
-      resolveTurn(s, decisions);
+      const applied = structuredClone(decisions);
+      resolveTurn(s, applied);
       record(decisions);
     }
   }
