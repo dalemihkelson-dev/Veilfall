@@ -40,6 +40,7 @@ jobs:
       - name: Workflow lint (pinned actions, least privilege, no publishing)
         run: node tools/ci-guard.mjs | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm ci
+      # npm test preloads tools/test-support/no-model-calls.cjs. Do not add a model call here.
       - run: npm test
       - name: Balance simulation (40 seeded bot-only matches)
         run: |
