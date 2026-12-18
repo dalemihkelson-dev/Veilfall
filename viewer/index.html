@@ -52,7 +52,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .chip{font-size:12px;border-radius:999px;padding:0 8px;border:1px solid var(--line);white-space:nowrap}
 .chip.war{border-color:var(--war);color:var(--war)}
 .chip.alliance{border-color:var(--ally);color:var(--ally)}
-.tabs{display:flex;gap:6px;padding:8px 14px;border-top:1px solid var(--line)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px;border-top:1px solid var(--line)}
 .tabs button{min-height:36px;padding:0 12px;font-size:13px}
 #feed{flex:1;min-height:140px;overflow:auto;padding:0 14px 14px;display:flex;flex-direction:column;gap:8px}
 .ev{font-size:14px;padding:6px 10px;border-left:3px solid var(--line);background:rgba(255,255,255,.04);border-radius:0 8px 8px 0}
@@ -69,6 +69,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .mind p{margin:4px 0 0}
 .mind pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,monospace;margin:6px 0 0;color:var(--mute)}
 .empty{color:var(--mute);font-size:14px;padding:8px 0}
+.sb{margin-top:8px}
+.sb h4{font:700 14px Cinzel,serif;margin:6px 0 4px;display:flex;justify-content:space-between;gap:8px}
+.sb table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.sb th{color:var(--mute);font-weight:500;text-align:right;padding:2px 6px}
+.sb td{text-align:right;padding:2px 6px;border-top:1px solid var(--line)}
+.sb th:first-child,.sb td:first-child{text-align:left}
+.sb tr.now td{color:var(--ink);font-weight:700}
 #bottom{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;padding:10px 12px}
 #scrub{position:relative;flex:1;height:42px}
 #marks{position:absolute;inset:0;width:100%;height:100%}
@@ -126,6 +133,7 @@ select{font:600 14px Inter;background:var(--glass);color:var(--ink);border:1px s
       <button data-tab="diplomacy">Diplomacy</button>
       <button data-tab="minds">Minds</button>
       <button data-tab="highlights">Highlights</button>
+      <button data-tab="scoreboard">Scores</button>
     </div>
     <div id="feed"></div>
   </div>
@@ -588,6 +596,7 @@ function drawFeed(k) {
   const civs = R.meta.civs, T = R.turns[k];
   let html = '';
   if (tab === 'highlights') { $('feed').innerHTML = highlights(k); return; }
+  if (tab === 'scoreboard') { $('feed').innerHTML = scoreboardHtml(R, k, esc, when); return; }
   if (tab === 'minds') {
     html = civs.map((c, i) => {
       let j = k; while (j > 0 && !R.turns[j].thoughts?.[i]) j--;
@@ -632,6 +641,30 @@ function highlights(k) {
     return `<div class="war"><span>${w.betrayal ? '🗡 ' : ''}${name(w.a)} vs ${name(w.b)}<br><span class="t">${span}</span></span><span style="text-align:right">${w.lossA + w.lossB} units fell<br><span class="t">cities taken ${w.takenByA}–${w.takenByB}</span></span></div>`;
   }).join('') || '<div class="empty">No wars yet.</div>');
   return h + '</div>';
+}
+// ---------- scoreboard (AI view): score, cities and army strength per civ and per turn ----------
+// Numbers come straight from the replay frames (turns[k].civs[i]); nothing is recomputed here.
+// Shows up to `max` turns from 0 to k, evenly spaced, newest first. Old replays have no army: shown as "–".
+function scoreTurns(k, max = 8) {
+  if (k + 1 <= max) return Array.from({ length: k + 1 }, (_, j) => k - j);
+  const out = [];
+  for (let i = max - 1; i >= 0; i--) { const j = Math.round(i * k / (max - 1)); if (out[out.length - 1] !== j) out.push(j); }
+  return out;
+}
+function scoreboardRows(R, k, max) {
+  return R.meta.civs.map((c, i) => ({ i, rows: scoreTurns(k, max).map((j) => {
+    const s = R.turns[j].civs[i];
+    return { k: j, alive: !!s.alive, score: s.score, cities: s.cities, army: Number.isFinite(s.army) ? s.army : null };
+  }) })).sort((a, b) => (R.turns[k].civs[b.i].score - R.turns[k].civs[a.i].score) || (a.i - b.i));
+}
+function scoreboardHtml(R, k, esc, when) {
+  const num = (v) => (Number.isFinite(v) ? v : '–');
+  return '<div class="sb">' + scoreboardRows(R, k).map(({ i, rows }) => {
+    const c = R.meta.civs[i];
+    return `<h4><span style="color:${c.color}">${esc(R.turns[k].civs[i].name)}</span><span class="t">${esc(c.label)}</span></h4>
+      <table><tr><th>${R.meta.cfg?.realtime ? 'Year' : 'Turn'}</th><th>Score</th><th>Cities</th><th title="Base strength of all units">Army</th></tr>${rows.map((r) =>
+        `<tr class="${r.k === k ? 'now' : ''}"><td>${esc(when(r.k))}</td>${r.alive ? `<td>${num(r.score)}</td><td>${num(r.cities)}</td><td>${num(r.army)}</td>` : '<td colspan="3">eliminated</td>'}</tr>`).join('')}</table>`;
+  }).join('') + '</div>';
 }
 function drawMarks() {
   if (!R) return;
