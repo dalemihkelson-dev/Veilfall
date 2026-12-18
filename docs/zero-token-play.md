@@ -177,6 +177,8 @@ Plain bots and the paid default lineup are unchanged. Golden seed 7 is the plain
 
 A spectator check that does not spend anything: the seeded lines in `docs/free-rulers-seed42-excerpt.json`. Local models, if a player turns them on, read the real report. That is still opt-in, still loopback-only, and not part of `npm test`.
 
+Scope of the loopback guarantee: the adapter refuses non-loopback URLs and refuses every HTTP redirect (`redirect: 'error'`; 3xx, redirected and opaque responses are fatal), so it never follows a loopback server to another host and never falls back to a paid API. It cannot control what the local server itself does. A loopback proxy that forwards to a remote provider, or a local server configured with cloud credentials, makes its own outbound calls outside this adapter's reach. Run a real local model (Ollama or llama.cpp) if you need the offline guarantee.
+
 ## Next steps
 
 - Independent review of this draft. Do not merge it on the author's say-so.
