@@ -1,16 +1,17 @@
 // Match engine loop: snapshots and the turn-based / real-time drivers.
 // No CLI, no server, no disk access: callers (civ.js, tests) supply hooks.
-import { createGame, resolveTurn, score, civCities, civUnits, veilOpen } from './engine.js';
+import { createGame, resolveTurn, score, civCities, civUnits, veilOpen, UNITS } from './engine.js';
 import { systemPrompt, buildView } from './prompt.js';
 import { N } from './map.js';
 
+// army = base strength of the civ's units (the same sum score() counts); the viewer's scoreboard reads it
 export function snapshot(s, thoughts, errors) {
   return {
     turn: s.turn,
     veilOpen: veilOpen(s),
     civs: s.civs.map((c) => {
       const cc = civCities(s, c.idx), uu = civUnits(s, c.idx);
-      return { motto: c.motto || '', policy: c.policy, kills: c.kills, losses: c.losses, origin: c.origin || null, name: c.name, alive: c.alive, gold: c.gold, tech: c.tech, score: score(s, c.idx), cities: cc.length, pop: cc.reduce((a, x) => a + x.pop, 0), units: uu.filter((u) => u.type !== 'settler').length, doctrines: { ...c.doctrines }, notes: c.notes.slice(0, 1200) };
+      return { motto: c.motto || '', policy: c.policy, kills: c.kills, losses: c.losses, origin: c.origin || null, name: c.name, alive: c.alive, gold: c.gold, tech: c.tech, score: score(s, c.idx), cities: cc.length, pop: cc.reduce((a, x) => a + x.pop, 0), units: uu.filter((u) => u.type !== 'settler').length, army: uu.reduce((a, u) => a + UNITS[u.type].str, 0), doctrines: { ...c.doctrines }, notes: c.notes.slice(0, 1200) };
     }),
     cities: s.cities.map((c) => ({ id: c.id, o: c.owner, oo: c.originalOwner, n: c.name, x: c.x, y: c.y, p: c.pop, cap: c.isCapital, w: c.buildings.includes('walls'), hp: c.hp, b: c.build })),
     units: s.units.map((u) => [u.owner, u.type, u.x, u.y, u.hp]),

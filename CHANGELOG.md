@@ -3,6 +3,7 @@
 User-visible changes to Veilfall, newest first. Summarised from `git log` on `main`.
 
 ## Unreleased
+- Viewer: a Scores tab in the replay panel shows each civ's score, cities and army strength, turn by turn, read straight from the replay. Replay frames now record `army` (base strength of a civ's units, the same sum the score uses); older replays show a dash.
 - Experimental war weariness rule (`warWeariness`, off by default; `tools/balance.js --war-weariness k`). Default matches and replays unchanged.
 - Optional Golden Sun settlement art in the viewer: two population tiers, explicit per-player mapping (`--art`, or `#art=` for old replays), procedural cities kept as the fallback.
 - Keep imported replays separate from live polling, reset timeline and transient effects on replay changes, and preserve native keyboard controls. Reject structurally incomplete replay files.

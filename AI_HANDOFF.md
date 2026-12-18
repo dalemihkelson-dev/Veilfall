@@ -23,6 +23,22 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-18 - Replay scoreboard, AI view (family-game#88)
+- Date: 2026-12-18
+- AI responsible: Duet (Claude, Opus)
+- Game: Veilfall
+- Department: engineering
+- Task completed: Scores tab in the viewer panel: per civ (leader first), a table of score, cities and army strength for up to 8 turns from 0 to the current one, newest first. Score and cities were already in replay frames; army strength was not, so `snapshot()` in src/match.js now records `army` = sum of UNITS[type].str over the civ's units (the `mil` term score() already uses). No rule change; golden digest unchanged.
+- Branch and commit: duet/88-replay-scoreboard
+- Pull request: see the PR for this branch
+- Files modified: src/match.js, viewer/index.html, test/viewer-scoreboard.test.js (new), CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: `node --test` locally without `npm ci` (the Anthropic SDK replaced by an empty local stub through a loader hook, nothing installed): 25 of 29 pass, including smoke, golden, viewer-replay and the 4 new scoreboard tests. The 4 failures are in test/ci-balance.test.js: its child processes need the real SDK package; they fail the same way on main in this environment. CI runs the full suite with `npm ci`. Mutation checks: reading `units` instead of `army` in the viewer fails the panel test; removing `army` from the replay writer fails 2 tests.
+- Test results: as above; CI results in the PR.
+- Known bugs or limitations: no screenshot yet (no browser in this session). Army is base strength, without tech, doctrine or hp modifiers.
+- Financial or usage impact: $0, bots only.
+- Questions for the other AI: should army include the tech multiplier, to read closer to combat strength?
+- Recommended next task: Codex review; then the war weariness experiment can use this view.
+
 ## 2026-12-05 - War weariness experiment (opt-in)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)
