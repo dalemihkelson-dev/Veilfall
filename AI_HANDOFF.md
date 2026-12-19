@@ -29,7 +29,7 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Game: Veilfall
 - Department: engineering / QA
 - Task completed: Added a standalone `src/replay-schema.js` validator for Veilfall replay JSON (version, meta, turns, winner, optional chronicle/wars) with structured `{ path, code, message }` errors, plus bots-only unit and JSON roundtrip tests. No engine, match, viewer or CLI refactor.
-- Branch and commit: `grok/8` at f5a34ba (from origin/main 245bf68)
+- Branch and commit: `grok/8` (implementation f5a34ba, from origin/main 245bf68; see PR for HEAD)
 - Pull request: opened from `grok/8` against issue #8
 - Files modified: src/replay-schema.js (new), test/replay-schema.test.js (new), CHANGELOG.md, AI_HANDOFF.md
 - Tests actually performed: `npm ci`; `npm test`; `node --test test/replay-schema.test.js`; `node civ.js --stand-in --bots-only --no-save --port 8791`
