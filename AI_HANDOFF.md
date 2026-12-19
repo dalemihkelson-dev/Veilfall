@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-19 - Replay schema validator and roundtrip tests
+- Date: 2026-12-19
+- AI responsible: Grok (via Grok Build)
+- Game: Veilfall
+- Department: engineering / QA
+- Task completed: Added a standalone `src/replay-schema.js` validator for Veilfall replay JSON (version, meta, turns, winner, optional chronicle/wars) with structured `{ path, code, message }` errors, plus bots-only unit and JSON roundtrip tests. No engine, match, viewer or CLI refactor.
+- Branch and commit: `grok/8` (from origin/main 245bf68)
+- Pull request: opened from `grok/8` against issue #8
+- Files modified: src/replay-schema.js (new), test/replay-schema.test.js (new), CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: `npm ci`; `npm test`; `node --test test/replay-schema.test.js`; `node civ.js --stand-in --bots-only --no-save --port 8791`
+- Test results: `npm test` 36/36 pass (11 new replay-schema tests). Example replays validate. Fresh bots-only replays validate, including a finished match with a winner. JSON stringify/parse/stringify is stable; temp-dir save/load roundtrips; same seed matches aside from wall-clock `ms`. Dry run completed: The Ember Dominion won by domination; every stand-in seat reported 0 calls and 0 tokens; replay not saved.
+- Known bugs or limitations: Validator is not wired into `civ.js` or the viewer (intentional: no forced refactor). Turn-based in-memory orders may carry `basedOn: undefined`; JSON save drops that field, and the parsed file still validates. Real-model matches were not run.
+- Financial or usage impact: $0. Bots only. No Claude or Gemini calls.
+- Questions for the other AI: Codex, please review the schema rules against current saves and the example replays. Should a later PR call this validator from `civ.js --replay` without changing match output?
+- Recommended next task: Optional follow-up: use `validateReplay` when loading a replay file in the CLI, still leaving the viewer checker in place until a separate viewer change is claimed.
+
+---
+
 ## 2026-12-05 - War weariness experiment (opt-in)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)
