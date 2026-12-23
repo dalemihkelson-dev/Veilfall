@@ -212,6 +212,15 @@ function cityDefence(s, city) {
   return (3 + city.pop * 0.6 + (city.buildings.includes('walls') ? 6 : 0)) * techMult(civ) * (civ.origin === 'dwarves' ? 1.25 : 1) * (0.5 + 0.5 * city.hp / CITY_MAX_HP);
 }
 
+const atWar = (s, a, b) => relation(s, a, b) === 'war';
+
+// A tile is a war target when any unit on it, or the city itself, belongs to a realm we are at war with.
+function warHostileAt(s, civIdx, x, y) {
+  if (unitsAt(s, x, y).some((u) => u.owner !== civIdx && atWar(s, civIdx, u.owner))) return true;
+  const city = cityAt(s, x, y);
+  return !!(city && city.owner !== civIdx && atWar(s, civIdx, city.owner));
+}
+
 function canEnter(s, civIdx, x, y, { forAttack = false } = {}) {
   if (!inBounds(x, y)) return false;
   const i = idx(x, y);
@@ -222,18 +231,23 @@ function canEnter(s, civIdx, x, y, { forAttack = false } = {}) {
     const r = relation(s, civIdx, tileOwner);
     if (r === 'peace') return false;
   }
+  if (warHostileAt(s, civIdx, x, y)) return forAttack;
   const occupants = unitsAt(s, x, y).filter((u) => u.owner !== civIdx);
   const city = cityAt(s, x, y);
-  const hostile = occupants.length > 0 || (city && city.owner !== civIdx);
-  if (hostile) {
-    const enemyOwner = occupants[0]?.owner ?? city.owner;
-    if (relation(s, civIdx, enemyOwner) !== 'war') return false;
-    return forAttack;
-  }
+  // Peace or allied units, and cities of realms we are not at war with, still block movement.
+  if (occupants.length > 0 || (city && city.owner !== civIdx)) return false;
   return true;
 }
 
-// BFS path from unit to target; enemy-occupied tiles may only be the final step.
+function reconstructPath(prev, start, goal) {
+  const path = [];
+  for (let c = goal; c !== start; c = prev.get(c)) path.push([c % N, Math.floor(c / N)]);
+  return path.reverse();
+}
+
+// BFS path from unit to target. War-hostile tiles may be entered (and then attacked);
+// peace borders, the Veil, and impassable terrain still block. If the exact goal is
+// unreachable, a unit at war advances toward it and engages the nearest blocking enemy.
 function findPath(s, u, tx, ty) {
   const start = idx(u.x, u.y), goal = idx(tx, ty);
   if (start === goal) return [];
@@ -247,22 +261,40 @@ function findPath(s, u, tx, ty) {
       if (!ox && !oy) continue;
       const nx = cx + ox, ny = cy + oy, ni = idx(nx, ny);
       if (!inBounds(nx, ny) || prev.has(ni)) continue;
-      const isGoal = ni === goal;
-      if (!canEnter(s, u.owner, nx, ny, { forAttack: isGoal })) continue;
+      const attackStep = ni === goal || warHostileAt(s, u.owner, nx, ny);
+      if (!canEnter(s, u.owner, nx, ny, { forAttack: attackStep })) continue;
       prev.set(ni, cur);
       q.push(ni);
     }
   }
-  if (!prev.has(goal)) return null;
-  const path = [];
-  for (let c = goal; c !== start; c = prev.get(c)) path.push([c % N, Math.floor(c / N)]);
-  return path.reverse();
+  if (prev.has(goal)) return reconstructPath(prev, start, goal);
+
+  const atWarNow = s.civs.some((c) => c.idx !== u.owner && c.alive && atWar(s, u.owner, c.idx));
+  if (!warHostileAt(s, u.owner, tx, ty) && !atWarNow) return null;
+
+  let best = null, bestScore = Infinity;
+  for (const ni of prev.keys()) {
+    if (ni === start) continue;
+    const x = ni % N, y = Math.floor(ni / N);
+    const d = dist(x, y, tx, ty);
+    const engage = warHostileAt(s, u.owner, x, y) ? 0 : 1;
+    const score = engage * 1000 + d;
+    if (score < bestScore) { bestScore = score; best = ni; }
+  }
+  if (best === null) return null;
+  return reconstructPath(prev, start, best);
 }
 
 function hostileAt(s, civIdx, x, y) {
+  if (warHostileAt(s, civIdx, x, y)) return true;
   const occ = unitsAt(s, x, y).filter((u) => u.owner !== civIdx);
   const city = cityAt(s, x, y);
   return occ.length > 0 || (city && city.owner !== civIdx);
+}
+
+function logWar(s, a, b, betrayal) {
+  if (s.wars.some((w) => w.end === null && ((w.a === a && w.b === b) || (w.b === a && w.a === b)))) return;
+  s.wars.push({ a, b, start: s.turn, end: null, lossA: 0, lossB: 0, takenByA: 0, takenByB: 0, betrayal: !!betrayal });
 }
 
 function tally(s, victim, killer, n = 1) {
@@ -294,7 +326,7 @@ function removeUnits(s, pred, killer) {
 function resolveAttack(s, att, x, y) {
   const rng = s.rng;
   const aCiv = s.civs[att.owner];
-  const defenders = unitsAt(s, x, y).filter((u) => u.owner !== att.owner);
+  const defenders = unitsAt(s, x, y).filter((u) => u.owner !== att.owner && atWar(s, att.owner, u.owner));
   const city = cityAt(s, x, y);
   const roll = () => 0.6 + 0.8 * rng();
   if (defenders.length) {
@@ -315,7 +347,7 @@ function resolveAttack(s, att, x, y) {
     if (!hostileAt(s, att.owner, x, y)) { att.x = x; att.y = y; }
     return true;
   }
-  if (city) {
+  if (city && city.owner !== att.owner && atWar(s, att.owner, city.owner)) {
     const mult = UNITS[att.type].cityMult || 1;
     const A = unitStrength(s, att, 'att', att.x, att.y) * mult, D = cityDefence(s, city);
     const dmgC = Math.round(9 * (A / (A + D)) * roll());
@@ -554,7 +586,7 @@ export function resolveTurn(s, orders) {
         const k = relKey(civ.idx, t.idx), cur = s.rel[k];
         if (d.action === 'declare_war' && cur !== 'war') {
           s.rel[k] = 'war';
-          s.wars.push({ a: civ.idx, b: t.idx, start: s.turn, end: null, lossA: 0, lossB: 0, takenByA: 0, takenByB: 0, betrayal: cur === 'alliance' });
+          logWar(s, civ.idx, t.idx, cur === 'alliance');
           s.proposals = s.proposals.filter((p) => !(sameParties(p, civ.idx, t.idx)));
           event(s, 'war', cur === 'alliance'
             ? `BETRAYAL! ${civ.name} broke its alliance and declared WAR on ${t.name}!`
@@ -866,18 +898,19 @@ function launchRocket(s, u, x, y) {
   const civ = s.civs[u.owner];
   if (!inBounds(x, y)) return;
   const city = cityAt(s, x, y);
-  const victims = unitsAt(s, x, y).filter((v) => v.owner !== u.owner);
-  const target = city?.owner ?? victims[0]?.owner;
+  const victims = unitsAt(s, x, y).filter((v) => v.owner !== u.owner && atWar(s, u.owner, v.owner));
+  const cityTarget = city && city.owner !== u.owner && atWar(s, u.owner, city.owner) ? city.owner : undefined;
+  const target = cityTarget ?? victims[0]?.owner;
   if (target === undefined || target === u.owner || relation(s, u.owner, target) !== 'war') {
     event(s, 'order', `${civ.name}: the doomsday rocket can only be fired at a city or army of a civ you are at war with.`, [u.owner], { public: false });
     return;
   }
   killUnit(s, u);
   civ.rocketReady = s.turn + s.cfg.rocketCooldown;
-  removeUnits(s, (v) => v.x === x && v.y === y && v.owner !== u.owner, u.owner);
+  removeUnits(s, (v) => v.x === x && v.y === y && v.owner !== u.owner && atWar(s, u.owner, v.owner), u.owner);
   const t = s.civs[target];
-  if (city) { city.pop = Math.max(1, Math.floor(city.pop / 3)); city.buildings = []; city.hp = 1; city.prod = 0; }
-  event(s, 'doom', `${civ.name} FIRED THE DOOMSDAY ROCKET at ${city ? `${t.name}'s city of ${city.name}` : `${t.name}'s army at (${x},${y})`}. ${city ? 'The city is in ruins.' : 'Nothing is left.'}`, [u.owner, target], { big: true, x, y });
+  if (city && cityTarget !== undefined) { city.pop = Math.max(1, Math.floor(city.pop / 3)); city.buildings = []; city.hp = 1; city.prod = 0; }
+  event(s, 'doom', `${civ.name} FIRED THE DOOMSDAY ROCKET at ${city && cityTarget !== undefined ? `${t.name}'s city of ${city.name}` : `${t.name}'s army at (${x},${y})`}. ${city && cityTarget !== undefined ? 'The city is in ruins.' : 'Nothing is left.'}`, [u.owner, target], { big: true, x, y });
 }
 
 function resolveCrisis(s, key, answers) {
@@ -929,6 +962,7 @@ function resolveCrisis(s, key, answers) {
       } else if (a.choice === 'war') {
         const k = relKey(civ.idx, t.idx), was = s.rel[k];
         s.rel[k] = 'war';
+        logWar(s, civ.idx, t.idx, was === 'alliance');
         const cap = civCities(s, civ.idx).find((c) => c.isCapital && c.originalOwner === civ.idx) || civCities(s, civ.idx)[0];
         const best = ['knight', 'swordsman', 'horseman', 'archer', 'warrior'].find((u) => civ.tech >= UNITS[u].tech);
         if (cap) { addUnit(s, civ.idx, best, cap.x, cap.y); addUnit(s, civ.idx, best, cap.x, cap.y); }

@@ -15,6 +15,7 @@ export function snapshot(s, thoughts, errors) {
     cities: s.cities.map((c) => ({ id: c.id, o: c.owner, oo: c.originalOwner, n: c.name, x: c.x, y: c.y, p: c.pop, cap: c.isCapital, w: c.buildings.includes('walls'), hp: c.hp, b: c.build })),
     units: s.units.map((u) => [u.owner, u.type, u.x, u.y, u.hp]),
     owner: s.owner.map((o) => (o < 0 ? '.' : String(o))).join(''),
+    wars: s.wars.map((w) => ({ ...w })),
     rel: { ...s.rel },
     proposals: s.proposals.map((p) => ({ ...p })),
     thoughts, errors, events: [], messages: [],
