@@ -609,6 +609,30 @@ function drawFeed(k) {
   }
   $('feed').innerHTML = html;
 }
+function sameWarPair(w, a, b) { return (w.a === a && w.b === b) || (w.a === b && w.b === a); }
+function openWarAt(wars, a, b) { return wars.find((w) => w.end === null && sameWarPair(w, a, b)); }
+// Prefer the recorded ledger. Older replays omit `wars`, so rebuild the list from public war/peace/capture events.
+function warsForTurn(replay, k) {
+  if (Array.isArray(replay.wars)) return replay.wars.filter((w) => w.start <= k);
+  const wars = [];
+  const last = Math.min(k, replay.turns.length - 1);
+  for (let j = 1; j <= last; j++) {
+    const t = replay.turns[j];
+    for (const e of t.events || []) {
+      const a = e.civs?.[0], b = e.civs?.[1];
+      if (e.type === 'war' && Number.isInteger(a) && Number.isInteger(b) && !openWarAt(wars, a, b)) {
+        wars.push({ a, b, start: j, end: null, lossA: null, lossB: null, takenByA: 0, takenByB: 0, betrayal: /^BETRAYAL/.test(e.text || '') });
+      } else if (e.type === 'treaty' && /PEACE/.test(e.text || '') && Number.isInteger(a) && Number.isInteger(b)) {
+        const w = openWarAt(wars, a, b); if (w) w.end = j;
+      } else if (e.type === 'capture' && Number.isInteger(a) && Number.isInteger(b)) {
+        const w = openWarAt(wars, a, b);
+        if (w) { if (a === w.a) w.takenByA++; else if (a === w.b) w.takenByB++; }
+      }
+    }
+    for (const w of wars) if (w.end === null && (!t.civs[w.a]?.alive || !t.civs[w.b]?.alive)) w.end = j;
+  }
+  return wars;
+}
 function highlights(k) {
   const civs = R.meta.civs, T = R.turns[k];
   const name = (i) => `<b style="color:${civs[i].color}">${esc(T.civs[i].name)}</b>`;
@@ -626,10 +650,11 @@ function highlights(k) {
   const seen = new Set(), best = lines.sort((a, b) => b.w - a.w).filter(({ m }) => { const key = m.text.slice(0, 40); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 8).sort((a, b) => a.j - b.j);
   h += '<h4>BEST LINES</h4>' + (best.map(({ j, m }) => `<div class="q">“${esc(m.text)}”<i>${name(m.from)} · ${when(j)}</i></div>`).join('') || '<div class="empty">Nobody has spoken yet.</div>');
   // wars of the age with casualties
-  const wars = (R.wars || []).filter((w) => w.start <= k);
+  const wars = warsForTurn(R, k);
   h += '<h4>WARS OF THE AGE</h4>' + (wars.map((w) => {
     const span = RT() ? `years ${w.start * ypt()}–${w.end !== null && w.end <= k ? w.end * ypt() : 'now'}` : `turns ${w.start}–${w.end !== null && w.end <= k ? w.end : 'now'}`;
-    return `<div class="war"><span>${w.betrayal ? '🗡 ' : ''}${name(w.a)} vs ${name(w.b)}<br><span class="t">${span}</span></span><span style="text-align:right">${w.lossA + w.lossB} units fell<br><span class="t">cities taken ${w.takenByA}–${w.takenByB}</span></span></div>`;
+    const losses = Number.isFinite(w.lossA) && Number.isFinite(w.lossB) ? `${w.lossA + w.lossB} units fell` : 'casualties unrecorded';
+    return `<div class="war"><span>${w.betrayal ? '🗡 ' : ''}${name(w.a)} vs ${name(w.b)}<br><span class="t">${span}</span></span><span style="text-align:right">${losses}<br><span class="t">cities taken ${w.takenByA}–${w.takenByB}</span></span></div>`;
   }).join('') || '<div class="empty">No wars yet.</div>');
   return h + '</div>';
 }

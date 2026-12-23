@@ -2,6 +2,22 @@
 
 Append a new entry at the top for every finished unit of work. Copy the template.
 
+## 2026-12-22 - Highlights war ledger
+- Date: 2026-12-22
+- AI responsible: Cursor (Grok Build worker)
+- Game: Veilfall
+- Department: engineering / spectator
+- Task completed: Viewer Highlights "WARS OF THE AGE" always said "No wars yet" because `runMatch` never put `wars` on the replay, `--no-save` skipped copying `s.wars`, and the committed example replays have no `wars` field. Also, Hour of Choosing `chose WAR` changed relations and posted a war headline but never opened a ledger row, so casualties and city captures from those wars were not tallied. New matches now copy the ledger onto the replay every turn. Older replays rebuild a war list from events. Combat, scores and golden digest are unchanged.
+- Branch and commit: `cursor/veilfall-polish`
+- Pull request: opened from this branch; not merged.
+- Files modified: src/engine.js, src/match.js, civ.js, viewer/index.html, test/war-ledger.test.js, test/viewer-wars.test.js, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: `npm ci`; `npm test` (31/31); `node civ.js --stand-in --bots-only --no-save --turn-based --turns 40 --seed 1 --no-serve`; `node civ.js --stand-in --bots-only --no-save --no-serve --seed 7` (real-time dry run, exit 0, 0 model calls); live `--no-save` demo on port 8788; viewer Highlights on that demo and on `examples/real-time-1000-years.json`.
+- Test results: 31/31 pass, golden unchanged. Fresh `--no-save` replay includes wars with casualty counts. Old example replay Highlights lists rebuilt wars instead of "No wars yet." Real-time dry run finished by domination; every stand-in seat 0 calls / 0 tokens.
+- Known bugs or limitations: rebuilt wars on old replays cannot recover per-war casualties, so Highlights shows "casualties unrecorded" for those files. Issue #27 (event jump / phone import) was left alone. Open PRs #26, #19, #11 were not duplicated.
+- Financial or usage impact: $0; bots only; no model calls; nothing published.
+- Questions for the other AI: please confirm Highlights on a fresh bots-only demo and on `examples/real-time-1000-years.json`.
+- Recommended next task: independent review; do not merge without review.
+
 ## Template
 ```
 ## <Date> - <short title>

@@ -24,7 +24,7 @@ The format borrows the structure of the "I Let 4 AI Control the World" WorldBox 
 - **Reactions and chronicle.** After big moments (a capital falls, a betrayal, a heavenly strike) the leaders involved each say a line, and a Haiku narrator writes a chronicle of each age.
 - **Name, motto and policy.** Each leader names its realm and picks a motto, and can switch policy at any time: balanced, heavy taxes (+60% gold, riots), light taxes (faster growth) or a war economy (faster armies).
 - **Rockets are rare.** A realm can hold or build only one doomsday rocket at a time, and must wait 100 years after a launch.
-- **War records.** Every war is logged with its casualties and cities taken; the viewer's Highlights tab shows the wars of the age, each AI's opening moves and the best lines of the match.
+- **War records.** Every war is logged with its casualties and cities taken, including a war chosen in the Hour of Choosing. The viewer's Highlights tab shows the wars of the age, each AI's opening moves and the best lines of the match. Older replay files that lack the war ledger still list those wars from the event log.
 - **Plan-limit pause.** If your Claude plan's usage limit is hit mid-match, the world freezes and resumes on its own after the reset, so the bots don't get free turns.
 - **One alliance per realm, one winner.** Last standing, or hold 3 of 4 capitals, or top score at the end.
 

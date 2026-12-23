@@ -56,8 +56,9 @@ export async function runMatch(cfg, players, opts = {}) {
   const replay = {
     version: 1, id, seed: s.cfg.seed, demo,
     meta: { n: N, terrain: s.map.terrain.join(''), cfg: s.cfg, civs: s.civs.map((c, i) => artMeta({ key: c.key, label: c.label, model: c.model, color: c.color, letter: c.letter }, gameCfg.players?.[i])) },
-    turns: [snapshot(s, {}, {})], winner: null,
+    turns: [snapshot(s, {}, {})], winner: null, wars: [],
   };
+  const copyWars = () => { replay.wars = s.wars.map((w) => ({ ...w })); };
   let evCursor = 0, msgCursor = 0, fatal = null;
   const ctx = { s, replay, decisions: null, flushTail() {
     const last = replay.turns[replay.turns.length - 1];
@@ -75,6 +76,7 @@ export async function runMatch(cfg, players, opts = {}) {
     snap.orders = decisions.map((d) => (d ? { research: d.research, doctrine: d.doctrine, diplomacy: d.diplomacy, sabotage: d.sabotage, gifts: d.gifts, city_orders: d.city_orders, unit_orders: (d.unit_orders || []).length, ms: d._ms, basedOn: d._basedOn } : null));
     snap.usage = players.map((p) => ({ ...(p.usage || {}) }));
     replay.turns.push(snap);
+    copyWars();
     if (s.winner !== null) replay.winner = { idx: s.winner, reason: s.winReason };
     ctx.decisions = decisions;
     onFrame?.(snap, ctx);
@@ -149,5 +151,6 @@ export async function runMatch(cfg, players, opts = {}) {
   }
   if (fatal) throw fatal;
   await onFinish?.(ctx);
+  copyWars();
   return replay;
 }
