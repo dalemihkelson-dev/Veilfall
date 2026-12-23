@@ -29,7 +29,7 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Game: Veilfall
 - Department: engineering / QA
 - Task completed: Fixed blocked war marches, third-party city shielding, rocket collateral, missing Hour of Choosing war logs, and Highlights war totals that ignored the timeline. Scripted bots now escort with the champion, mix counter units, build and fire late-game rockets, and pick valid crisis options. Viewer marks front-line clashes and shows readable stack counts. Replay frames now include running `wars` totals; older replays still load.
-- Branch and commit: `cursor/combat-war-log-bots-a0fd` (from main 245bf68; see PR for HEAD)
+- Branch and commit: `cursor/combat-war-log-bots-a0fd` at 3ad8ebb (from main 245bf68)
 - Pull request: opened against `main`; not merged
 - Files modified: src/engine.js, src/players.js, src/match.js, viewer/index.html, tools/balance.js, test/combat-rules.test.js, test/viewer-highlights.test.js, test/golden.json, CHANGELOG.md, README.md, AI_HANDOFF.md
 - Tests actually performed: `npm ci`; `npm test`; `node civ.js --stand-in --bots-only --no-save --turn-based --turns 36 --no-serve`; `node tools/balance.js --matches 40 --seed 1`; `node tools/balance.js --matches 40 --seed 1 --realtime`; 40-seed bots-only combat metrics in both modes, before and after. Golden digest regenerated on purpose because bot and combat behaviour changed.
