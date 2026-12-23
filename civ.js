@@ -127,7 +127,11 @@ else {
   if (!noSave) fs.mkdirSync(outDir, { recursive: true });
   replayPath = path.join(outDir, 'replay.json');
   let s, lastReact, lastNarrated = 0; // set in onStart
-  const save = () => { if (noSave) return; replay.wars = s.wars; fs.writeFileSync(replayPath, JSON.stringify(replay)); };
+  const save = () => {
+    replay.wars = s.wars.map((w) => ({ ...w }));
+    if (noSave) return;
+    fs.writeFileSync(replayPath, JSON.stringify(replay));
+  };
 
   console.log(`Claude seats play via ${players.some((p) => p.constructor.name === 'ClaudeCodePlayer') ? 'Claude Code on your plan (no API credits)' : 'the Anthropic API'}.`);
 
