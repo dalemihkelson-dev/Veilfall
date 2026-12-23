@@ -6,36 +6,36 @@
       "tech": 1
     },
     {
-      "score": 66,
+      "score": 60,
       "cities": 2,
-      "tech": 2
+      "tech": 1
     },
     {
-      "score": 71,
+      "score": 65,
       "cities": 2,
-      "tech": 2
+      "tech": 1
     },
     {
-      "score": 59,
+      "score": 62,
       "cities": 2,
       "tech": 1
     }
   ],
   "20": [
     {
-      "score": 150,
-      "cities": 5,
+      "score": 133,
+      "cities": 4,
       "tech": 2
     },
     {
-      "score": 108,
+      "score": 104,
       "cities": 3,
-      "tech": 3
+      "tech": 2
     },
     {
-      "score": 93,
+      "score": 87,
       "cities": 2,
-      "tech": 3
+      "tech": 2
     },
     {
       "score": 74,
@@ -45,24 +45,24 @@
   ],
   "30": [
     {
-      "score": 185,
-      "cities": 5,
+      "score": 214,
+      "cities": 6,
       "tech": 3
     },
     {
-      "score": 168,
-      "cities": 5,
-      "tech": 4
+      "score": 154,
+      "cities": 4,
+      "tech": 3
     },
     {
-      "score": 114,
-      "cities": 2,
-      "tech": 4
-    },
-    {
-      "score": 96,
+      "score": 107,
       "cities": 2,
       "tech": 3
+    },
+    {
+      "score": 111,
+      "cities": 3,
+      "tech": 4
     }
   ]
 }
