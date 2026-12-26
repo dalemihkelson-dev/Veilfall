@@ -23,6 +23,13 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-25 - Existing tools listed in AGENTS.md
+- AI responsible: Claude, asked by the owner. Game: Veilfall. Department: docs.
+- Task completed: a short table of the test tools that already exist, so nobody writes them again; a note that the former studio roles are no longer in force.
+- Branch: `docs/toolkit-first`. Files modified: AGENTS.md, AI_HANDOFF.md. No game file.
+- Tests actually performed on main 245bf68, offline: `node --test` 25 of 25; balance.js behind no-network.mjs, 40 matches (seat bias not detected, 83% end on the time limit); check-balance.mjs on its output.
+- Not tested: matches with AI players (not run on purpose). Cost: $0.
+
 ## 2026-12-05 - War weariness experiment (opt-in)
 - Date: 2026-12-05
 - AI responsible: Claude (CTO)

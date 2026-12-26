@@ -2,6 +2,20 @@
 
 Veilfall is a Node 20 real-time civilization game where AI models rule rival realms. Each AI decides its own orders every turn. Real matches spend paid model usage.
 
+## Look here first: the tools we already have
+
+Before you write a test, a checker or a helper, look whether one of these already does it. Use it when it helps with the change in hand, otherwise carry on in the simplest way that works. Check in proportion: a changed label does not need them all. They run on this computer, need no AI service and cost nothing.
+
+| You changed | Run | Takes |
+|---|---|---|
+| Anything | `npm ci` once, then `node --test` (scripted bots only) | 10 s |
+| Rules, costs, combat, score | `node --import ./tools/no-network.mjs tools/balance.js` : 40 bot matches; who wins, how, and whether a seat is favoured | 30 s |
+| The same, to compare two versions | add `--json-out out/balance.json`, then `node tools/check-balance.mjs out/balance.json 40 1` | 30 s |
+
+`tools/no-network.mjs` stops the run if anything tries to go online. Keep it in front of every unattended run: without scripted bots this game calls paid models.
+
+Assistants work here when the owner asks. The roles, work queues and session routines written further down come from the former studio setup and are no longer in force; the testing, safety and release rules still are.
+
 ## Roles
 - **ChatGPT = President / coordinator.** Sets priorities, writes specs, assigns tasks, reviews, talks to the owner.
 - **Claude = CTO.** Implements, tests, audits, reviews.
