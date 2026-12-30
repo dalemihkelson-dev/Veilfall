@@ -129,6 +129,8 @@ else {
   let s, lastReact, lastNarrated = 0; // set in onStart
   const save = () => {
     replay.wars = s.wars.map((w) => ({ ...w }));
+    const last = replay.turns?.[replay.turns.length - 1];
+    if (last) last.wars = replay.wars.map((w) => ({ ...w }));
     if (noSave) return;
     fs.writeFileSync(replayPath, JSON.stringify(replay));
   };

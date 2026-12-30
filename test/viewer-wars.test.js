@@ -48,3 +48,53 @@ test('recorded ledger is preferred and filtered to the current turn', () => {
   assert.equal(warsForTurn(replay, 4).length, 1);
   assert.equal(warsForTurn(replay, 8)[1].betrayal, true);
 });
+
+test('a turn snapshot keeps that turn\'s casualties and captures', () => {
+  const early = { a: 0, b: 1, start: 2, end: null, lossA: 1, lossB: 0, takenByA: 0, takenByB: 0, betrayal: false };
+  const later = { a: 0, b: 1, start: 2, end: 4, lossA: 4, lossB: 2, takenByA: 2, takenByB: 1, betrayal: false };
+  const replay = {
+    wars: [later],
+    turns: [
+      { civs: [{ alive: true }, { alive: true }], wars: [], events: [] },
+      { civs: [{ alive: true }, { alive: true }], wars: [], events: [] },
+      { civs: [{ alive: true }, { alive: true }], wars: [early], events: [{ type: 'war', civs: [0, 1], text: 'WAR' }] },
+      { civs: [{ alive: true }, { alive: true }], wars: [early], events: [] },
+      { civs: [{ alive: true }, { alive: true }], wars: [later], events: [] },
+    ],
+  };
+  const mid = warsForTurn(replay, 2)[0];
+  assert.equal(mid.lossA + mid.lossB, 1);
+  assert.equal(mid.takenByA + mid.takenByB, 0);
+  assert.equal(mid.end, null);
+  assert.equal(mid.lossesAreFinal, false);
+  const end = warsForTurn(replay, 4)[0];
+  assert.equal(end.lossA + end.lossB, 6);
+  assert.equal(end.takenByA, 2);
+  assert.equal(end.end, 4);
+});
+
+test('a final-only ledger does not show later captures while scrubbing', () => {
+  const turns = Array.from({ length: 6 }, () => ({ civs: [{ alive: true }, { alive: true }], events: [] }));
+  turns[2].events = [{ type: 'war', civs: [0, 1], text: 'WAR declared' }];
+  turns[3].events = [{ type: 'capture', civs: [0, 1], text: 'captured a city' }];
+  turns[5].events = [
+    { type: 'capture', civs: [0, 1], text: 'captured a city' },
+    { type: 'capture', civs: [1, 0], text: 'captured a city' },
+    { type: 'treaty', civs: [0, 1], text: 'PEACE' },
+  ];
+  const replay = {
+    wars: [{ a: 0, b: 1, start: 2, end: 5, lossA: 3, lossB: 1, takenByA: 2, takenByB: 1, betrayal: false }],
+    turns,
+  };
+  const mid = warsForTurn(replay, 3)[0];
+  assert.equal(mid.takenByA, 1);
+  assert.equal(mid.takenByB, 0);
+  assert.equal(mid.end, null);
+  assert.equal(mid.lossA + mid.lossB, 4);
+  assert.equal(mid.lossesAreFinal, true);
+  const end = warsForTurn(replay, 5)[0];
+  assert.equal(end.takenByA, 2);
+  assert.equal(end.takenByB, 1);
+  assert.equal(end.lossesAreFinal, false);
+  assert.match(html, /by match end/);
+});

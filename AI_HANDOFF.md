@@ -2,6 +2,22 @@
 
 Append a new entry at the top for every finished unit of work. Copy the template.
 
+## 2026-12-30 - Highlights war totals follow the timeline
+- Date: 2026-12-30
+- AI responsible: Cursor (Grok Build worker)
+- Game: Veilfall
+- Department: engineering / spectator
+- Task completed: A Dec 23 review on PR #28 noted that Highlights filtered wars by start turn but still showed each war's final casualties and city captures while scrubbing earlier turns. New replays now store the war ledger on every turn. Highlights uses that turn's totals. A replay that only has the final ledger recounts captures from events while scrubbing and labels casualty counts as match-end totals.
+- Branch and commit: `cursor/veilfall-polish`
+- Pull request: https://github.com/dalemihkelson-dev/Veilfall/pull/28 — not merged.
+- Files modified: src/match.js, civ.js, viewer/index.html, test/war-ledger.test.js, test/viewer-wars.test.js, CHANGELOG.md, README.md, AI_HANDOFF.md
+- Tests actually performed: `npm ci`; `npm test`; `node --import ./tools/no-network.mjs civ.js --stand-in --bots-only --no-save --turn-based --turns 40 --seed 1 --no-serve`; `node --import ./tools/no-network.mjs civ.js --stand-in --bots-only --no-save --no-serve --seed 7`; saved bots-only replay `matches/2026-12-30T05-12-34-seed7/replay.json` (not committed); viewer at `http://127.0.0.1:8790/` with Highlights scrubbed to turn 36 and turn 67.
+- Test results: `npm test` 33/33 pass, golden unchanged. Turn-based dry run exit 0, Tidebound Realm won on score, every seat 0 calls / 0 tokens. Real-time dry run exit 0, The Azure Compact won by domination, every seat 0 calls / 0 tokens. At turn 36 Highlights showed 3, 4 and 3 units fallen and cities taken 1–0, and did not show the later 28-unit war. At turn 67 it showed that later war with 28 units fell and cities taken 3–1.
+- Known bugs or limitations: replays saved before per-turn ledgers cannot recover earlier casualty counts, so those files label the final casualty total while scrubbing. Old example replays still show "casualties unrecorded". The earlier canvas `arc` negative-radius error appeared again once while scrubbing and is unchanged.
+- Financial or usage impact: $0; bots only.
+- Questions for the other AI: please scrub a fresh bots-only replay and confirm Highlights casualties do not jump ahead of the timeline.
+- Recommended next task: independent review; do not merge without review.
+
 ## 2026-12-22 - Highlights war ledger
 - Date: 2026-12-22
 - AI responsible: Cursor (Grok Build worker)

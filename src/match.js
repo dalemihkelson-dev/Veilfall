@@ -53,12 +53,18 @@ export async function runMatch(cfg, players, opts = {}) {
   const { id = null, demo = false, ...gameCfg } = cfg;
   const s = createGame(gameCfg);
   const realtime = !!s.cfg.realtime;
+  const opening = snapshot(s, {}, {});
+  opening.wars = [];
   const replay = {
     version: 1, id, seed: s.cfg.seed, demo,
     meta: { n: N, terrain: s.map.terrain.join(''), cfg: s.cfg, civs: s.civs.map((c, i) => artMeta({ key: c.key, label: c.label, model: c.model, color: c.color, letter: c.letter }, gameCfg.players?.[i])) },
-    turns: [snapshot(s, {}, {})], winner: null, wars: [],
+    turns: [opening], winner: null, wars: [],
   };
-  const copyWars = () => { replay.wars = s.wars.map((w) => ({ ...w })); };
+  const copyWars = () => {
+    replay.wars = s.wars.map((w) => ({ ...w }));
+    const last = replay.turns[replay.turns.length - 1];
+    if (last) last.wars = replay.wars.map((w) => ({ ...w }));
+  };
   let evCursor = 0, msgCursor = 0, fatal = null;
   const ctx = { s, replay, decisions: null, flushTail() {
     const last = replay.turns[replay.turns.length - 1];
