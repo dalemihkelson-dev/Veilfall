@@ -63,6 +63,29 @@ test('blocked war march engages the blocker instead of cancelling with no route'
   assert.ok(s.events.some((e) => e.type === 'battle'), 'blocker is engaged');
 });
 
+test('unreachable goal does not divert a unit into an unrelated war', () => {
+  const s = game();
+  const [x, y] = plainsNearCapital(s);
+  for (let oy = -2; oy <= 2; oy++) for (let ox = -3; ox <= 5; ox++) {
+    const nx = x + ox, ny = y + oy;
+    if (!inBounds(nx, ny)) continue;
+    s.map.terrain[idx(nx, ny)] = (oy === 0 && ox >= -1 && ox <= 2) ? '.' : '^';
+    s.owner[idx(nx, ny)] = -1;
+  }
+  s.map.terrain[idx(x + 3, y)] = '^';
+  s.units = [];
+  const att = spawn(s, 0, 'swordsman', x, y);
+  spawn(s, 1, 'warrior', x - 1, y);
+  spawn(s, 2, 'warrior', x + 2, y);
+  s.rel[relKey(0, 1)] = 'war';
+  s.rel[relKey(0, 2)] = 'war';
+  resolveTurn(s, orders(s, { 0: { unit_orders: [{ unit_id: att.id, action: 'move', x: x + 3, y }] } }));
+  const moved = s.units.find((u) => u.id === att.id);
+  assert.ok(moved, 'attacker survives');
+  assert.ok(moved.x >= x, 'unit stays on course toward the ordered goal');
+  assert.equal(s.events.some((e) => e.type === 'battle' && e.civs?.includes(1)), false, 'does not turn back to fight the unrelated enemy');
+});
+
 test('peace borders still block movement', () => {
   const s = game();
   const [x, y] = plainsNearCapital(s);

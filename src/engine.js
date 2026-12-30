@@ -272,13 +272,18 @@ function findPath(s, u, tx, ty) {
   const atWarNow = s.civs.some((c) => c.idx !== u.owner && c.alive && atWar(s, u.owner, c.idx));
   if (!warHostileAt(s, u.owner, tx, ty) && !atWarNow) return null;
 
+  // Unreachable goals: keep closing on the ordered tile. A hostile tile is preferred
+  // only when it is at least as close to that goal as the unit already is, so an
+  // unrelated war on the far side of the map cannot pull the unit off course.
+  const here = dist(u.x, u.y, tx, ty);
   let best = null, bestScore = Infinity;
   for (const ni of prev.keys()) {
     if (ni === start) continue;
     const x = ni % N, y = Math.floor(ni / N);
     const d = dist(x, y, tx, ty);
-    const engage = warHostileAt(s, u.owner, x, y) ? 0 : 1;
-    const score = engage * 1000 + d;
+    const approach = d < here ? 0 : 1;
+    const engage = warHostileAt(s, u.owner, x, y) && d <= here ? 0 : 1;
+    const score = approach * 10000 + d * 10 + engage;
     if (score < bestScore) { bestScore = score; best = ni; }
   }
   if (best === null) return null;

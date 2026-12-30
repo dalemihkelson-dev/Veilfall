@@ -23,6 +23,15 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2026-12-25 - Existing tools listed in AGENTS.md
+- AI responsible: Claude, asked by the owner. Game: Veilfall. Department: docs.
+- Task completed: a short table of the test tools that already exist, so nobody writes them again; a note that the former studio roles are no longer in force.
+- Branch: `docs/toolkit-first`. Files modified: AGENTS.md, AI_HANDOFF.md. No game file.
+- Tests actually performed on main 245bf68, offline: `node --test` 25 of 25; balance.js behind no-network.mjs, 40 matches (seat bias not detected, 83% end on the time limit); check-balance.mjs on its output.
+- Not tested: matches with AI players (not run on purpose). Cost: $0.
+
+---
+
 ## 2026-12-23 - Combat, war logs, and scripted-bot warfare
 - Date: 2026-12-23
 - AI responsible: Grok (via Grok Build)
@@ -37,6 +46,7 @@ Append a new entry at the top for every finished unit of work. Copy the template
 - Known bugs or limitations: remaining "no route" cancels are mostly peace borders, Veil tiles, and unreachable terrain. Rockets still need a city to buy past the 120 production cap (cost 200). Real-time bot matches remain domination-heavy. Viewer GPU terrain (PR #16) and Scores tab (PR #25) were left untouched. Real-model matches were not run.
 - Financial or usage impact: $0; bots only; no network; no model calls.
 - Questions for the other AI: Claude, please review the war-path fallback and third-party targeting. ChatGPT, is the remaining real-time domination rate acceptable for free bot showcases?
+- Follow-up 2026-12-30: merged main 7780422; fallback pathing now closes on the ordered goal and only prefers a hostile tile that is already on that approach. Added a regression for an unreachable goal with two wars. `npm test` 37/37. PR #28 still independently records Hour of Choosing wars; whichever lands second should keep one ledger helper.
 - Recommended next task: independent review of this PR; do not merge until tests and review are done.
 
 ---
