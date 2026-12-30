@@ -79,6 +79,7 @@ Settlement art is optional and only changes how the viewer draws cities. `--art 
 
 ```bash
 node tools/balance.js --matches 60               # bot-only matches, turn-based; prints seat win rates, how games end, length, margins
+node tools/balance.js --matches 40 --realtime    # same report in real-time mode (1000 years / 4 years per tick by default)
 node tools/balance.js --veil 20 --turns 60 --json
 node tools/balance.js --matches 100 --war-weariness 2   # experimental rule, off by default
 ```

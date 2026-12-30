@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { ORDERS_SCHEMA, REACTION_SCHEMA } from './prompt.js';
 import { idx, passable, dist, sectorOf, YIELD, N } from './map.js';
 import {
-  UNITS, civCities, civUnits, canBuild, researchCost, MAX_TECH, relation, veilOpen, doctrineOffer, score,
+  UNITS, CRISES, civCities, civUnits, canBuild, researchCost, MAX_TECH, relation, veilOpen, doctrineOffer, score, crisisOpen,
 } from './engine.js';
 
 export const PRESETS = {
@@ -247,9 +247,9 @@ export class BotPlayer {
     const units = civUnits(s, me);
     const settlers = units.filter((u) => u.type === 'settler');
     const hero = units.find((u) => u.type === 'hero');
+    const rocket = units.find((u) => u.type === 'rocket');
     const military = units.filter((u) => u.type !== 'settler' && u.type !== 'hero' && u.type !== 'rocket');
     const capital = cities.find((c) => c.isCapital && c.originalOwner === me) || cities[0];
-    if (hero && capital && (hero.x !== capital.x || hero.y !== capital.y)) o.unit_orders.push({ unit_id: hero.id, action: 'move', x: capital.x, y: capital.y, name: '' });
     const open = veilOpen(s);
     const thoughts = [];
     if (!civ.named) { o.civ_name = ['The Ember Dominion', 'The Violet Concord', 'The Tidebound Realm', 'The Azure Compact'][me % 4]; o.motto = ['Ash before surrender', 'Many voices, one blade', 'The tide always returns', 'Order is eternal'][me % 4]; }
@@ -261,28 +261,46 @@ export class BotPlayer {
     else if (offer === 1) o.doctrine = this.pick(['growth', 'strength', 'knowledge']);
     if (civ.origin && offer === 2) o.doctrine = this.aggression > 0.6 ? 'conquest' : this.pick(['diplomacy', 'subterfuge']);
 
-    // crises
+    // crises: only valid options for the crisis that is actually open
     const others0 = s.civs.filter((c) => c.alive && c.idx !== me);
     const leader0 = [...others0].sort((a, b) => score(s, b.idx) - score(s, a.idx))[0];
-    if (leader0) {
-      o.crisis_choice = this.pick(['tornadoes', 'quake', 'meteors', 'none', 'alliance', 'war', 'neutral']);
+    const crisis = civ.origin ? crisisOpen(s, civ) : null;
+    if (crisis && leader0) {
+      const keys = Object.keys(CRISES[crisis.key].options);
+      if (crisis.key === 'wrath') {
+        o.crisis_choice = this.aggression > 0.55 ? this.pick(['quake', 'meteors', 'tornadoes', 'none']) : this.pick(['none', 'tornadoes', 'quake']);
+      } else if (crisis.key === 'pact') {
+        o.crisis_choice = this.aggression > 0.62 ? 'war' : this.aggression > 0.4 ? this.pick(['alliance', 'neutral', 'war']) : this.pick(['alliance', 'neutral']);
+      } else {
+        o.crisis_choice = this.pick(keys);
+      }
+      if (!keys.includes(o.crisis_choice)) o.crisis_choice = keys[0];
       o.crisis_target = (o.crisis_choice === 'alliance' ? this.pick(others0) : leader0).key;
     }
 
     // research
-    if (civ.tech < MAX_TECH && civ.gold >= researchCost(civ) + 10) o.research = true;
+    if (civ.tech < MAX_TECH && civ.gold >= researchCost(civ) + (civ.tech >= 6 ? 0 : 10)) o.research = true;
 
     // city builds
     const bestMil = ['knight', 'swordsman', 'horseman', 'archer', 'warrior'].find((t) => civ.tech >= UNITS[t].tech);
     const targetCities = open ? 7 : 5;
     const wantMil = Math.ceil(cities.length * (open ? 2.2 + this.aggression : 1.2));
+    const enemyWalled = this.warTarget !== null && civCities(s, this.warTarget).some((c) => c.buildings.includes('walls'));
+    const hasRocket = !!rocket || cities.some((c) => c.build === 'rocket');
+    const rocketCity = capital && civ.tech >= UNITS.rocket.tech && !hasRocket && canBuild(s, civ, capital, 'rocket') ? capital : cities.find((c) => civ.tech >= UNITS.rocket.tech && !hasRocket && canBuild(s, civ, c, 'rocket'));
     for (const c of cities) {
       let build = c.build;
       const pendingSettlers = settlers.length + cities.filter((x) => x.build === 'settler').length;
-      if (c.pop >= 3 && cities.length + pendingSettlers < targetCities && !c.build.startsWith('settler') && pendingSettlers < 2) build = 'settler';
-      else if (military.length < wantMil) build = this.warTarget !== null && civ.tech >= 2 && this.rng() < 0.3 ? 'catapult' : bestMil;
-      else build = ['granary', 'workshop', 'market', 'walls'].find((b) => canBuild(s, civ, c, b)) || bestMil;
-      const buy = civ.gold > (this.warTarget !== null ? 120 : 250) && !o.research;
+      if (!rocket && c.build === 'rocket') build = 'rocket';
+      else if (rocket && c.build === 'rocket') build = this.pickArmyUnit(civ, enemyWalled, bestMil);
+      else if (rocketCity && c.id === rocketCity.id && (atWar || this.warTarget !== null || civ.gold > 80)) build = 'rocket';
+      else if (c.pop >= 3 && cities.length + pendingSettlers < targetCities && !c.build.startsWith('settler') && pendingSettlers < 2) build = 'settler';
+      else if (military.length < wantMil) build = this.pickArmyUnit(civ, enemyWalled, bestMil);
+      else build = ['granary', 'workshop', 'market', 'walls'].find((b) => canBuild(s, civ, c, b)) || this.pickArmyUnit(civ, enemyWalled, bestMil);
+      const rocketNeed = build === 'rocket' ? Math.max(0, 200 - c.prod) * 2 : Infinity;
+      const savingForRocket = !rocket && (hasRocket || !!rocketCity);
+      const buy = (build === 'rocket' && civ.gold >= rocketNeed)
+        || (!savingForRocket && civ.gold > (this.warTarget !== null ? 120 : 250) && !o.research);
       if (build !== c.build || buy) o.city_orders.push({ city_id: c.id, build, buy });
     }
 
@@ -331,6 +349,17 @@ export class BotPlayer {
         o.messages.push({ to: friend.key, text: this.pick(BOT_LINES.ally) });
       }
       if (civ.sabotageCooldown === 0 && civ.gold > 80 && leader && this.rng() < 0.2) o.sabotage = leader.tech > civ.tech && this.rng() < 0.5 ? `steal:${leader.key}` : leader.key;
+    }
+
+    // champion escorts the main army instead of camping in the capital
+    if (hero) {
+      const escort = this.escortTile(s, me, military, capital);
+      if (escort && (hero.x !== escort[0] || hero.y !== escort[1])) o.unit_orders.push({ unit_id: hero.id, action: 'move', x: escort[0], y: escort[1], name: '' });
+    }
+    if (rocket && this.warTarget !== null && relation(s, me, this.warTarget) === 'war') {
+      const strike = civCities(s, this.warTarget).sort((a, b) => (b.isCapital - a.isCapital) || (b.pop - a.pop))[0]
+        || civUnits(s, this.warTarget).find((u) => UNITS[u.type].str > 0);
+      if (strike) o.unit_orders.push({ unit_id: rocket.id, action: 'move', x: strike.x, y: strike.y, name: '' });
     }
 
     // military: garrison each city, the rest attack the war target
@@ -382,6 +411,41 @@ export class BotPlayer {
       if (sc > bestScore) { bestScore = sc; best = [x, y]; }
     }
     return best;
+  }
+
+  pickArmyUnit(civ, enemyWalled, bestMil) {
+    const pool = [];
+    if (civ.tech >= UNITS.knight.tech) pool.push('knight', 'knight');
+    if (civ.tech >= UNITS.swordsman.tech) pool.push('swordsman');
+    if (civ.tech >= UNITS.catapult.tech) pool.push(enemyWalled ? 'catapult' : 'catapult', ...(enemyWalled ? ['catapult', 'catapult'] : []));
+    if (civ.tech >= UNITS.horseman.tech) pool.push('horseman');
+    if (civ.tech >= UNITS.archer.tech) pool.push('archer');
+    pool.push('warrior');
+    return this.rng() < 0.35 ? bestMil : this.pick(pool);
+  }
+
+  escortTile(s, me, military, capital) {
+    if (this.warTarget !== null) {
+      const field = military.filter((u) => !capital || u.x !== capital.x || u.y !== capital.y);
+      const army = (field.length ? field : military).slice().sort((a, b) => UNITS[b.type].str - UNITS[a.type].str)[0];
+      if (army) return [army.x, army.y];
+      const enemy = civCities(s, this.warTarget)[0];
+      if (enemy) return [enemy.x, enemy.y];
+    }
+    const stacks = new Map();
+    for (const u of military) {
+      const k = `${u.x},${u.y}`;
+      stacks.set(k, (stacks.get(k) || 0) + 1);
+    }
+    let best = null, n = 0;
+    for (const [k, count] of stacks) {
+      const [x, y] = k.split(',').map(Number);
+      const away = !capital || x !== capital.x || y !== capital.y;
+      const score = count + (away ? 0.5 : 0);
+      if (score > n) { n = score; best = [x, y]; }
+    }
+    if (best) return best;
+    return capital ? [capital.x, capital.y] : null;
   }
 }
 

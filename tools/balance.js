@@ -12,7 +12,7 @@ import { score, civCities } from '../src/engine.js';
 import { PRESETS, BotPlayer } from '../src/players.js';
 import { runMatch } from '../src/match.js';
 
-export async function playBotMatch({ seed, veilTurns = 25, maxTurns = 80, era1Turn = 8, warWeariness = 0, makePlayer }) {
+export async function playBotMatch({ seed, veilTurns = 25, maxTurns = 80, era1Turn = 8, warWeariness = 0, realtime = false, makePlayer }) {
   const seats = ['A', 'B', 'C', 'D'].map((letter, i) => ({
     key: 'bot' + i, label: 'Bot ' + letter, model: 'heuristic', provider: 'bot', letter, color: '#999',
   }));
@@ -20,7 +20,12 @@ export async function playBotMatch({ seed, veilTurns = 25, maxTurns = 80, era1Tu
   let s;
   const firstWar = { turn: null };
   const eliminated = [];
-  await runMatch({ seed, players: seats, veilTurns, maxTurns, era1Turn, warWeariness }, players, {
+  const cfg = realtime
+    ? { seed, players: seats, realtime: true, yearsPerTick: 4, veilTurns, maxTurns, era1Turn, warWeariness }
+    : { seed, players: seats, veilTurns, maxTurns, era1Turn, warWeariness };
+  await runMatch(cfg, players, {
+    tickMs: realtime ? 0 : 3000,
+    cooldownMs: realtime ? 0 : 8000,
     onStart: (ctx) => { s = ctx.s; },
     // Treat any bot error as fatal: runMatch then rejects instead of substituting an empty order.
     onPlayerError: (civ, err) => { err.message = `seed ${seed}, seat ${seats[civ.idx]?.letter ?? civ.idx}: ${err.message}`; return true; },
@@ -72,7 +77,10 @@ function arg(name, def) { const i = process.argv.indexOf('--' + name); return i 
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const matches = arg('matches', 40), seed0 = arg('seed', 1);
-  const cfg = { veilTurns: arg('veil', 25), maxTurns: arg('turns', 80), era1Turn: arg('era1', 8), warWeariness: arg('war-weariness', 0) };
+  const realtime = process.argv.includes('--realtime');
+  const cfg = realtime
+    ? { veilTurns: arg('veil', 99), maxTurns: arg('turns', 250), era1Turn: arg('era1', 50), warWeariness: arg('war-weariness', 0), realtime: true }
+    : { veilTurns: arg('veil', 25), maxTurns: arg('turns', 80), era1Turn: arg('era1', 8), warWeariness: arg('war-weariness', 0), realtime: false };
   if (!Number.isInteger(matches) || matches < 1 || !Number.isInteger(seed0)) { console.error('--matches must be a positive integer and --seed an integer'); process.exit(2); }
   const t0 = Date.now();
   const results = [];
@@ -89,7 +97,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (outIdx > 0) (await import('node:fs')).writeFileSync(process.argv[outIdx + 1], JSON.stringify({ meta, cfg, summary: sum, results }, null, 2) + '\n');
   if (process.argv.includes('--json')) { console.log(JSON.stringify({ meta, cfg, summary: sum, results }, null, 2)); }
   else {
-    console.log(`Veilfall balance report: ${matches} bot-only matches, seeds ${seed0}..${seed0 + matches - 1}, veil ${cfg.veilTurns}, turns ${cfg.maxTurns}, era1 ${cfg.era1Turn}${cfg.warWeariness ? `, war weariness ${cfg.warWeariness}` : ''}`);
+    console.log(`Veilfall balance report: ${matches} bot-only matches, seeds ${seed0}..${seed0 + matches - 1}, ${cfg.realtime ? 'real-time' : 'turn-based'}, veil ${cfg.veilTurns}, turns ${cfg.maxTurns}, era1 ${cfg.era1Turn}${cfg.warWeariness ? `, war weariness ${cfg.warWeariness}` : ''}`);
     console.log(`Seat wins A/B/C/D: ${sum.seatWins.join(' / ')}  (${sum.seatWinPct.join(' / ')}); seat bias ${sum.seatBias}`);
     console.log(`How games end: ${Object.entries(sum.winKinds).map(([k, v]) => `${k} ${v} (${pct(v, matches)})`).join(', ')}`);
     console.log(`Median length ${sum.medianTurns} turns; median first war turn ${sum.medianFirstWar ?? 'none'}; matches with no war ${sum.noWarMatches}`);
