@@ -265,6 +265,13 @@ function hostileAt(s, civIdx, x, y) {
   return occ.length > 0 || (city && city.owner !== civIdx);
 }
 
+function openWar(s, a, b) {
+  return s.wars.find((w) => w.end === null && ((w.a === a && w.b === b) || (w.b === a && w.a === b)));
+}
+function recordWar(s, a, b, betrayal) {
+  if (openWar(s, a, b)) return;
+  s.wars.push({ a, b, start: s.turn, end: null, lossA: 0, lossB: 0, takenByA: 0, takenByB: 0, betrayal: !!betrayal });
+}
 function tally(s, victim, killer, n = 1) {
   if (killer === undefined || killer === null || killer === victim) return;
   s.civs[victim].losses += n; s.civs[killer].kills += n;
@@ -554,7 +561,7 @@ export function resolveTurn(s, orders) {
         const k = relKey(civ.idx, t.idx), cur = s.rel[k];
         if (d.action === 'declare_war' && cur !== 'war') {
           s.rel[k] = 'war';
-          s.wars.push({ a: civ.idx, b: t.idx, start: s.turn, end: null, lossA: 0, lossB: 0, takenByA: 0, takenByB: 0, betrayal: cur === 'alliance' });
+          recordWar(s, civ.idx, t.idx, cur === 'alliance');
           s.proposals = s.proposals.filter((p) => !(sameParties(p, civ.idx, t.idx)));
           event(s, 'war', cur === 'alliance'
             ? `BETRAYAL! ${civ.name} broke its alliance and declared WAR on ${t.name}!`
@@ -928,6 +935,8 @@ function resolveCrisis(s, key, answers) {
         }
       } else if (a.choice === 'war') {
         const k = relKey(civ.idx, t.idx), was = s.rel[k];
+        // Same ledger as declare_war, so Highlights, casualties and city captures stay attached to this war.
+        if (was !== 'war') recordWar(s, civ.idx, t.idx, was === 'alliance');
         s.rel[k] = 'war';
         const cap = civCities(s, civ.idx).find((c) => c.isCapital && c.originalOwner === civ.idx) || civCities(s, civ.idx)[0];
         const best = ['knight', 'swordsman', 'horseman', 'archer', 'warrior'].find((u) => civ.tech >= UNITS[u].tech);

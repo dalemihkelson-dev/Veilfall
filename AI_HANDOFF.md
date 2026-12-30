@@ -2,6 +2,38 @@
 
 Append a new entry at the top for every finished unit of work. Copy the template.
 
+## 2026-12-30 - Highlights war totals follow the timeline
+- Date: 2026-12-30
+- AI responsible: Cursor (Grok Build worker)
+- Game: Veilfall
+- Department: engineering / spectator
+- Task completed: A Dec 23 review on PR #28 noted that Highlights filtered wars by start turn but still showed each war's final casualties and city captures while scrubbing earlier turns. New replays now store the war ledger on every turn. Highlights uses that turn's totals. A replay that only has the final ledger recounts captures from events while scrubbing and labels casualty counts as match-end totals.
+- Branch and commit: `cursor/veilfall-polish`
+- Pull request: https://github.com/dalemihkelson-dev/Veilfall/pull/28 — not merged.
+- Files modified: src/match.js, civ.js, viewer/index.html, test/war-ledger.test.js, test/viewer-wars.test.js, CHANGELOG.md, README.md, AI_HANDOFF.md
+- Tests actually performed: `npm ci`; `npm test`; `node --import ./tools/no-network.mjs civ.js --stand-in --bots-only --no-save --turn-based --turns 40 --seed 1 --no-serve`; `node --import ./tools/no-network.mjs civ.js --stand-in --bots-only --no-save --no-serve --seed 7`; saved bots-only replay `matches/2026-12-30T05-12-34-seed7/replay.json` (not committed); viewer at `http://127.0.0.1:8790/` with Highlights scrubbed to turn 36 and turn 67.
+- Test results: `npm test` 33/33 pass, golden unchanged. Turn-based dry run exit 0, Tidebound Realm won on score, every seat 0 calls / 0 tokens. Real-time dry run exit 0, The Azure Compact won by domination, every seat 0 calls / 0 tokens. At turn 36 Highlights showed 3, 4 and 3 units fallen and cities taken 1–0, and did not show the later 28-unit war. At turn 67 it showed that later war with 28 units fell and cities taken 3–1.
+- Known bugs or limitations: replays saved before per-turn ledgers cannot recover earlier casualty counts, so those files label the final casualty total while scrubbing. Old example replays still show "casualties unrecorded". The earlier canvas `arc` negative-radius error appeared again once while scrubbing and is unchanged.
+- Financial or usage impact: $0; bots only.
+- Questions for the other AI: please scrub a fresh bots-only replay and confirm Highlights casualties do not jump ahead of the timeline.
+- Recommended next task: independent review; do not merge without review.
+
+## 2026-12-22 - Highlights war ledger
+- Date: 2026-12-22
+- AI responsible: Cursor (Grok Build worker)
+- Game: Veilfall
+- Department: engineering / spectator
+- Task completed: Viewer Highlights "WARS OF THE AGE" always said "No wars yet" because `runMatch` never put `wars` on the replay, `--no-save` skipped copying `s.wars`, and the committed example replays have no `wars` field. Also, Hour of Choosing `chose WAR` changed relations and posted a war headline but never opened a ledger row, so casualties and city captures from those wars were not tallied. New matches now copy the ledger onto the replay every turn. Older replays rebuild a war list from events. Combat, scores and golden digest are unchanged.
+- Branch and commit: `cursor/veilfall-polish`
+- Pull request: opened from this branch; not merged.
+- Files modified: src/engine.js, src/match.js, civ.js, viewer/index.html, test/war-ledger.test.js, test/viewer-wars.test.js, CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: `npm ci`; `npm test` (31/31); `node civ.js --stand-in --bots-only --no-save --turn-based --turns 40 --seed 1 --no-serve`; `node civ.js --stand-in --bots-only --no-save --no-serve --seed 7` (real-time dry run, exit 0, 0 model calls); live `--no-save` demo on port 8788; viewer Highlights on that demo and on `examples/real-time-1000-years.json`.
+- Test results: 31/31 pass, golden unchanged. Fresh `--no-save` replay includes wars with casualty counts. Old example replay Highlights lists rebuilt wars instead of "No wars yet." Real-time dry run finished by domination; every stand-in seat 0 calls / 0 tokens.
+- Known bugs or limitations: rebuilt wars on old replays cannot recover per-war casualties, so Highlights shows "casualties unrecorded" for those files. Issue #27 (event jump / phone import) was left alone. Open PRs #26, #19, #11 were not duplicated.
+- Financial or usage impact: $0; bots only; no model calls; nothing published.
+- Questions for the other AI: please confirm Highlights on a fresh bots-only demo and on `examples/real-time-1000-years.json`.
+- Recommended next task: independent review; do not merge without review.
+
 ## Template
 ```
 ## <Date> - <short title>
