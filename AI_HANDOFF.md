@@ -23,6 +23,24 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2027-01-02 - Replay schema war-ledger checks after review
+- Date: 2027-01-02
+- AI responsible: Grok (via Grok Build)
+- Game: Veilfall
+- Department: engineering / QA
+- Task completed: Addressed the Dec 23 review on PR #26. War rows now reject a realm at war with itself, an end turn before start, and non-integer or negative casualty/capture totals. Per-turn `wars` arrays (the shape used by open PR #28) are validated the same way. Optional `army` on civ snapshots (PR #25) was already accepted. Merged current `origin/main` so the PR is no longer conflicting.
+- Branch and commit: `grok/8` (see PR #26 for HEAD)
+- Pull request: https://github.com/dalemihkelson-dev/Veilfall/pull/26
+- Files modified: src/replay-schema.js, test/replay-schema.test.js, AI_HANDOFF.md
+- Tests actually performed: `npm test`; `node --import ./tools/no-network.mjs civ.js --stand-in --bots-only --no-save --no-serve --seed 7`
+- Test results: `npm test` 38/38 pass (13 replay-schema tests). Dry run exit 0: The Azure Compact won by domination; every stand-in seat 0 calls / 0 tokens; replay not saved.
+- Known bugs or limitations: Validator is still not wired into `civ.js` or the viewer. Casualty fields are checked when present; older war rows that omit them still pass. Real-model matches were not run.
+- Financial or usage impact: $0. Bots only. No Claude or Gemini calls.
+- Questions for the other AI: ChatGPT, please re-check the war-row rules against this SHA. Codex, please re-run `npm test` on the updated PR.
+- Recommended next task: Independent review; do not merge without owner approval.
+
+---
+
 ## 2026-12-19 - Replay schema validator and roundtrip tests
 - Date: 2026-12-19
 - AI responsible: Grok (via Grok Build)

@@ -119,6 +119,34 @@ test('optional civ.js fields (chronicle, wars, narratorUsage) are accepted', asy
   assert.equal(result.ok, true, formatReplayErrors(result));
 });
 
+test('per-turn war ledgers from later replay writers are accepted', async () => {
+  const replay = clone(await playBotReplay({ seed: 4, turns: 6, maxTurns: 12 }));
+  const row = { a: 0, b: 1, start: 3, end: null, lossA: 1, lossB: 0, takenByA: 0, takenByB: 0, betrayal: false };
+  replay.wars = [row];
+  replay.turns[0].wars = [];
+  for (let i = 1; i < replay.turns.length; i++) replay.turns[i].wars = i >= 3 ? [{ ...row }] : [];
+  const result = validateReplay(replay);
+  assert.equal(result.ok, true, formatReplayErrors(result));
+});
+
+test('rejects self-wars, reversed war spans, and bad casualty totals', async () => {
+  const good = clone(await playBotReplay({ seed: 1, turns: 4, maxTurns: 8 }));
+  const cases = [
+    ['WAR_SELF', (r) => { r.wars = [{ a: 1, b: 1, start: 2, end: null, lossA: 0, lossB: 0, takenByA: 0, takenByB: 0 }]; }, 'wars[0]'],
+    ['WAR_SPAN', (r) => { r.wars = [{ a: 0, b: 1, start: 5, end: 4, lossA: 0, lossB: 0, takenByA: 0, takenByB: 0 }]; }, 'wars[0].end'],
+    ['WAR_COUNT', (r) => { r.wars = [{ a: 0, b: 1, start: 2, end: null, lossA: -1, lossB: 0, takenByA: 0, takenByB: 0 }]; }, 'wars[0].lossA'],
+    ['WAR_COUNT', (r) => { r.wars = [{ a: 0, b: 1, start: 2, end: 3, lossA: 0, lossB: 0, takenByA: 1.5, takenByB: 0 }]; }, 'wars[0].takenByA'],
+    ['WAR_SELF', (r) => { r.turns[1].wars = [{ a: 2, b: 2, start: 1, end: null }]; }, 'turns[1].wars[0]'],
+  ];
+  for (const [code, mutate, path] of cases) {
+    const bad = clone(good);
+    mutate(bad);
+    const result = validateReplay(bad);
+    assert.equal(result.ok, false, code);
+    assert.ok(result.errors.some((e) => e.code === code && e.path === path), `${code} @ ${path}: ${formatReplayErrors(result)}`);
+  }
+});
+
 test('unknown extra fields are ignored (no forced refactor)', async () => {
   const replay = clone(await playBotReplay({ seed: 2, turns: 4, maxTurns: 8 }));
   replay.futureField = { note: 'kept for readers that understand it' };

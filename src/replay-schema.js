@@ -301,6 +301,8 @@ function checkTurn(errors, turn, path, ctx) {
 
   if (turn.orders !== undefined) checkOrders(errors, turn.orders, `${path}.orders`, nCivs);
   if (turn.usage !== undefined) checkUsage(errors, turn.usage, `${path}.usage`, nCivs);
+  // PR #28 stores a per-turn war ledger; older frames omit it.
+  if (turn.wars !== undefined) checkWars(errors, turn.wars, nCivs, `${path}.wars`);
 }
 
 function checkChronicle(errors, chronicle) {
@@ -317,16 +319,33 @@ function checkChronicle(errors, chronicle) {
   });
 }
 
-function checkWars(errors, wars, nCivs) {
-  if (!needArr(errors, wars, 'wars')) return;
+function checkWarCount(errors, war, path, key) {
+  if (war[key] === undefined) return;
+  if (!isInt(war[key]) || war[key] < 0) {
+    push(errors, `${path}.${key}`, 'WAR_COUNT', `${path}.${key} must be a non-negative integer when present`);
+  }
+}
+
+function checkWars(errors, wars, nCivs, root = 'wars') {
+  if (!needArr(errors, wars, root)) return;
   wars.forEach((war, i) => {
-    const path = `wars[${i}]`;
+    const path = `${root}[${i}]`;
     if (!needObj(errors, war, path)) return;
     if (!isInt(war.a) || war.a < 0 || war.a >= nCivs) push(errors, `${path}.a`, 'WAR_A', `${path}.a must be a civ index`);
     if (!isInt(war.b) || war.b < 0 || war.b >= nCivs) push(errors, `${path}.b`, 'WAR_B', `${path}.b must be a civ index`);
+    if (isInt(war.a) && isInt(war.b) && war.a === war.b) {
+      push(errors, path, 'WAR_SELF', `${path} must name two different civs`);
+    }
     if (!isInt(war.start) || war.start < 0) push(errors, `${path}.start`, 'WAR_START', `${path}.start must be a non-negative integer`);
     if (war.end !== null && war.end !== undefined && (!isInt(war.end) || war.end < 0)) {
       push(errors, `${path}.end`, 'WAR_END', `${path}.end must be null or a non-negative integer`);
+    }
+    if (isInt(war.start) && isInt(war.end) && war.end < war.start) {
+      push(errors, `${path}.end`, 'WAR_SPAN', `${path}.end must be >= start`);
+    }
+    for (const key of ['lossA', 'lossB', 'takenByA', 'takenByB']) checkWarCount(errors, war, path, key);
+    if (war.betrayal !== undefined && typeof war.betrayal !== 'boolean') {
+      push(errors, `${path}.betrayal`, 'WAR_BETRAYAL', `${path}.betrayal must be a boolean when present`);
     }
   });
 }
