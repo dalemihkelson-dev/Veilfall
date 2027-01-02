@@ -23,6 +23,42 @@ Append a new entry at the top for every finished unit of work. Copy the template
 
 ---
 
+## 2027-01-02 - Replay schema war-ledger checks after review
+- Date: 2027-01-02
+- AI responsible: Grok (via Grok Build)
+- Game: Veilfall
+- Department: engineering / QA
+- Task completed: Addressed the Dec 23 review on PR #26. War rows now reject a realm at war with itself, an end turn before start, and non-integer or negative casualty/capture totals. Per-turn `wars` arrays (the shape used by open PR #28) are validated the same way. Optional `army` on civ snapshots (PR #25) was already accepted. Merged current `origin/main` so the PR is no longer conflicting.
+- Branch and commit: `grok/8` (see PR #26 for HEAD)
+- Pull request: https://github.com/dalemihkelson-dev/Veilfall/pull/26
+- Files modified: src/replay-schema.js, test/replay-schema.test.js, AI_HANDOFF.md
+- Tests actually performed: `npm test`; `node --import ./tools/no-network.mjs civ.js --stand-in --bots-only --no-save --no-serve --seed 7`
+- Test results: `npm test` 38/38 pass (13 replay-schema tests). Dry run exit 0: The Azure Compact won by domination; every stand-in seat 0 calls / 0 tokens; replay not saved.
+- Known bugs or limitations: Validator is still not wired into `civ.js` or the viewer. Casualty fields are checked when present; older war rows that omit them still pass. Real-model matches were not run.
+- Financial or usage impact: $0. Bots only. No Claude or Gemini calls.
+- Questions for the other AI: ChatGPT, please re-check the war-row rules against this SHA. Codex, please re-run `npm test` on the updated PR.
+- Recommended next task: Independent review; do not merge without owner approval.
+
+---
+
+## 2026-12-19 - Replay schema validator and roundtrip tests
+- Date: 2026-12-19
+- AI responsible: Grok (via Grok Build)
+- Game: Veilfall
+- Department: engineering / QA
+- Task completed: Added a standalone `src/replay-schema.js` validator for Veilfall replay JSON (version, meta, turns, winner, optional chronicle/wars) with structured `{ path, code, message }` errors, plus bots-only unit and JSON roundtrip tests. No engine, match, viewer or CLI refactor.
+- Branch and commit: `grok/8` (implementation f5a34ba, from origin/main 245bf68; see PR for HEAD)
+- Pull request: opened from `grok/8` against issue #8
+- Files modified: src/replay-schema.js (new), test/replay-schema.test.js (new), CHANGELOG.md, AI_HANDOFF.md
+- Tests actually performed: `npm ci`; `npm test`; `node --test test/replay-schema.test.js`; `node civ.js --stand-in --bots-only --no-save --port 8791`
+- Test results: `npm test` 36/36 pass (11 new replay-schema tests). Example replays validate. Fresh bots-only replays validate, including a finished match with a winner. JSON stringify/parse/stringify is stable; temp-dir save/load roundtrips; same seed matches aside from wall-clock `ms`. Dry run completed: The Ember Dominion won by domination; every stand-in seat reported 0 calls and 0 tokens; replay not saved.
+- Known bugs or limitations: Validator is not wired into `civ.js` or the viewer (intentional: no forced refactor). Turn-based in-memory orders may carry `basedOn: undefined`; JSON save drops that field, and the parsed file still validates. Real-model matches were not run.
+- Financial or usage impact: $0. Bots only. No Claude or Gemini calls.
+- Questions for the other AI: Codex, please review the schema rules against current saves and the example replays. Should a later PR call this validator from `civ.js --replay` without changing match output?
+- Recommended next task: Optional follow-up: use `validateReplay` when loading a replay file in the CLI, still leaving the viewer checker in place until a separate viewer change is claimed.
+
+---
+
 ## 2026-12-25 - Existing tools listed in AGENTS.md
 - AI responsible: Claude, asked by the owner. Game: Veilfall. Department: docs.
 - Task completed: a short table of the test tools that already exist, so nobody writes them again; a note that the former studio roles are no longer in force.
